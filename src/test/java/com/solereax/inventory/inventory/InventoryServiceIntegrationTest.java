@@ -311,6 +311,95 @@ class InventoryServiceIntegrationTest {
     }
 
     @Test
+    void listPublicCatalogSaleExcludesSoldOutProductsAndColorways() {
+        Product soldOutProduct = new Product();
+        soldOutProduct.setName("Sold Out Sale Pair");
+        soldOutProduct.setBrand("Launch Brand");
+        soldOutProduct.setDescription("No stock but has sale promo");
+        soldOutProduct.setDepartment("MEN");
+        soldOutProduct.setCategory("FOOTWEAR");
+        soldOutProduct.setProductType("RUNNING_SHOES");
+        soldOutProduct.setMainColor("BLACK");
+        soldOutProduct.setPrice(new BigDecimal("9000.00"));
+        soldOutProduct.setActive(true);
+
+        ProductStock soldOutStock = new ProductStock();
+        soldOutStock.setProduct(soldOutProduct);
+        soldOutStock.setColorway("BLACK");
+        soldOutStock.setSizeLabel("8");
+        soldOutStock.setSizeGroup("STANDARD");
+        soldOutStock.setQuantity(0);
+        soldOutStock.setPrice(new BigDecimal("9000.00"));
+        soldOutProduct.getStocks().add(soldOutStock);
+        Product savedSoldOutProduct = productRepository.save(soldOutProduct);
+
+        Product mixedStockProduct = new Product();
+        mixedStockProduct.setName("Mixed Stock Sale Pair");
+        mixedStockProduct.setBrand("Launch Brand");
+        mixedStockProduct.setDescription("One colorway in stock, one sold out");
+        mixedStockProduct.setDepartment("MEN");
+        mixedStockProduct.setCategory("FOOTWEAR");
+        mixedStockProduct.setProductType("RUNNING_SHOES");
+        mixedStockProduct.setMainColor("BLACK");
+        mixedStockProduct.setPrice(new BigDecimal("9800.00"));
+        mixedStockProduct.setActive(true);
+
+        ProductStock inStockColorway = new ProductStock();
+        inStockColorway.setProduct(mixedStockProduct);
+        inStockColorway.setColorway("BLACK");
+        inStockColorway.setSizeLabel("9");
+        inStockColorway.setSizeGroup("STANDARD");
+        inStockColorway.setQuantity(2);
+        inStockColorway.setPrice(new BigDecimal("9800.00"));
+        mixedStockProduct.getStocks().add(inStockColorway);
+
+        ProductStock soldOutColorway = new ProductStock();
+        soldOutColorway.setProduct(mixedStockProduct);
+        soldOutColorway.setColorway("WHITE");
+        soldOutColorway.setSizeLabel("9");
+        soldOutColorway.setSizeGroup("STANDARD");
+        soldOutColorway.setQuantity(0);
+        soldOutColorway.setPrice(new BigDecimal("9800.00"));
+        mixedStockProduct.getStocks().add(soldOutColorway);
+        Product savedMixedStockProduct = productRepository.save(mixedStockProduct);
+
+        Promotion promotion = new Promotion();
+        promotion.setCode("SALE-AUTO-IN-STOCK-ONLY");
+        promotion.setName("In-stock only sale");
+        promotion.setDescription("[SALE] Stock-aware sale listing");
+        promotion.setDiscountType(PromotionDiscountType.PERCENT);
+        promotion.setDiscountValue(new BigDecimal("15.00"));
+        promotion.setStartsAt(Instant.now().minus(1, ChronoUnit.DAYS));
+        promotion.setEndsAt(Instant.now().plus(2, ChronoUnit.DAYS));
+        promotion.setActive(true);
+        promotion.setTargetProductIds(savedSoldOutProduct.getId() + "," + savedMixedStockProduct.getId());
+        promotionRepository.save(promotion);
+
+        PublicCatalogPageResponse response = inventoryService.listPublicCatalog(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                true,
+                "COLORWAY",
+                null,
+                "BRAND_ASC",
+                1,
+                16
+        );
+
+        assertThat(response.totalElements()).isEqualTo(1);
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.items().getFirst().id()).isEqualTo(savedMixedStockProduct.getId());
+        assertThat(response.items().getFirst().primaryColorway()).isEqualTo("BLACK");
+        assertThat(response.items().getFirst().hasStock()).isTrue();
+        assertThat(response.items()).allSatisfy(item -> assertThat(item.hasStock()).isTrue());
+    }
+
+    @Test
     void listPublicCatalogSaleIncludesScheduledSalePromotions() {
         Product product = new Product();
         product.setName("Scheduled Sale Test");

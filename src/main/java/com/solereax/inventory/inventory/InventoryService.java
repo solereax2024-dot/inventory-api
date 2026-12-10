@@ -255,9 +255,15 @@ public class InventoryService {
                         visibleSalePromotions
                 ))
                 .filter(item -> !saleOnly || (item.salePromotions() != null && !item.salePromotions().isEmpty()))
+                .filter(item -> !saleOnly || item.hasStock())
                 .toList();
 
         List<PublicCatalogProductResponse> colorwayItems = expandCatalogItemsToColorwayEntries(matchedItems, colorway);
+        if (saleOnly) {
+            colorwayItems = colorwayItems.stream()
+                    .filter(PublicCatalogProductResponse::hasStock)
+                    .toList();
+        }
         int fromIndex = Math.min((page - 1) * pageSize, colorwayItems.size());
         int toIndex = Math.min(fromIndex + pageSize, colorwayItems.size());
         List<PublicCatalogProductResponse> pageItems = colorwayItems.subList(fromIndex, toIndex);
@@ -425,6 +431,7 @@ public class InventoryService {
                         visibleSalePromotions
                 ))
                 .filter(item -> item.salePromotions() != null && !item.salePromotions().isEmpty())
+                .filter(PublicCatalogProductResponse::hasStock)
                 .toList();
 
         int fromIndex = Math.min((page - 1) * pageSize, matchedItems.size());
