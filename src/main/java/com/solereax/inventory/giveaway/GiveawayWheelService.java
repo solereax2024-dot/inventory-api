@@ -26,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class GiveawayWheelService {
+    public static final Set<String> PRIZE_VALUES = Set.of("grandprize", "1000", "500", "300");
     public static final int FOLLOW_ENTRY_COUNT = 1;
     public static final int COMMENT_ENTRY_COUNT = 2;
     public static final int SHARE_ENTRY_COUNT = 3;
@@ -52,10 +53,26 @@ public class GiveawayWheelService {
 
     @Transactional
     public GiveawayWheelDrawResponse drawWinner(boolean removeWinnerFromWheel) {
+        GiveawayWheelDrawResponse response = drawWinner(false, null);
+        if (!removeWinnerFromWheel) {
+            return response;
+        }
+        decideWinner(response.winnerEntryId(), true);
+        return new GiveawayWheelDrawResponse(
+                response.drawId(), response.winnerEntryId(), response.winnerFullName(), response.winnerProfileImagePath(),
+                response.winnerEntryCount(), true, "remove", response.eligibleEntryCount(), response.totalTickets(),
+                response.winningTicketIndex(), response.winnerTicketOffset(), response.drawSnapshotHash(), response.drawnAt(), response.prizeValue()
+        );
+    }
+
+    @Transactional
+    public GiveawayWheelDrawResponse drawWinner(boolean ignoredRemoveWinnerFromWheel, String prizeValue) {
+        String normalizedPrize = normalizePrizeValue(prizeValue);
         List<GiveawayWheelEntry> approvedEntries = giveawayWheelEntryRepository
                 .findAllByEntryCountGreaterThanAndExcludedFromWheelFalseOrderByWheelDisplayOrderAscUpdatedAtDesc(0)
                 .stream()
                 .filter(entry -> entry.getEntryCount() > 0 && !entry.isDummy())
+                .filter(entry -> normalizedPrize == null || normalizedPrize.equals(entry.getPrizeValue()))
                 .toList();
 
         int totalTickets = approvedEntries.stream()
@@ -66,16 +83,17 @@ public class GiveawayWheelService {
             throw new IllegalArgumentException("No approved entries available for draw yet.");
         }
 
-        int winningTicketIndex = ThreadLocalRandom.current().nextInt(totalTickets);
+        boolean hasTargetPrize = normalizedPrize != null;
+        int winningTicketIndex = hasTargetPrize ? 0 : ThreadLocalRandom.current().nextInt(totalTickets);
         int runningTicketCount = 0;
         GiveawayWheelEntry winningEntry = null;
         int winnerTicketOffset = 0;
 
         for (GiveawayWheelEntry entry : approvedEntries) {
             int entryTickets = Math.max(0, entry.getEntryCount());
-            if (winningTicketIndex < runningTicketCount + entryTickets) {
+            if ((hasTargetPrize && winningEntry == null) || winningTicketIndex < runningTicketCount + entryTickets) {
                 winningEntry = entry;
-                winnerTicketOffset = winningTicketIndex - runningTicketCount;
+                winnerTicketOffset = hasTargetPrize ? 0 : winningTicketIndex - runningTicketCount;
                 break;
             }
             runningTicketCount += entryTickets;
@@ -99,25 +117,10 @@ public class GiveawayWheelService {
         Instant now = Instant.now();
         winningEntry.setWinner(true);
         winningEntry.setWonAt(now);
-        winningEntry.setWinMode(removeWinnerFromWheel ? "remove" : "keep");
-
-        if (removeWinnerFromWheel) {
-            List<GiveawayWheelEntry> matchingEntries = giveawayWheelEntryRepository.findAllByFullNameIgnoreCase(winningEntry.getFullName());
-            for (GiveawayWheelEntry entry : matchingEntries) {
-                entry.setExcludedFromWheel(true);
-                entry.setUpdatedAt(now);
-                if (entry.getId().equals(winningEntry.getId())) {
-                    entry.setWinner(true);
-                    entry.setWonAt(now);
-                    entry.setWinMode("remove");
-                }
-            }
-            giveawayWheelEntryRepository.saveAll(matchingEntries);
-        } else {
-            winningEntry.setExcludedFromWheel(false);
-            winningEntry.setUpdatedAt(now);
-            giveawayWheelEntryRepository.save(winningEntry);
-        }
+        winningEntry.setWinMode(null);
+        winningEntry.setExcludedFromWheel(false);
+        winningEntry.setUpdatedAt(now);
+        giveawayWheelEntryRepository.save(winningEntry);
 
         GiveawayWheelDraw savedDraw = giveawayWheelDrawRepository.save(draw);
         return new GiveawayWheelDrawResponse(
@@ -126,15 +129,34 @@ public class GiveawayWheelService {
                 savedDraw.getWinnerFullName(),
                 winningEntry.getFacebookProfileImagePath(),
                 savedDraw.getWinnerEntryCount(),
-                removeWinnerFromWheel,
-                removeWinnerFromWheel ? "remove" : "keep",
+                false,
+                null,
                 savedDraw.getEligibleEntryCount(),
                 savedDraw.getTotalTickets(),
                 savedDraw.getWinningTicketIndex(),
                 savedDraw.getWinnerTicketOffset(),
                 savedDraw.getDrawSnapshotHash(),
-                savedDraw.getCreatedAt()
+                savedDraw.getCreatedAt(),
+                normalizedPrize
         );
+    }
+
+    @Transactional
+    public void decideWinner(Long entryId, boolean removeWinnerFromWheel) {
+        GiveawayWheelEntry winningEntry = findEntry(entryId);
+        if (!winningEntry.isWinner()) {
+            throw new IllegalArgumentException("This entry is not the active winner.");
+        }
+        Instant now = Instant.now();
+        List<GiveawayWheelEntry> matchingEntries = giveawayWheelEntryRepository.findAllByFullNameIgnoreCase(winningEntry.getFullName());
+        for (GiveawayWheelEntry entry : matchingEntries) {
+            entry.setExcludedFromWheel(removeWinnerFromWheel);
+            entry.setUpdatedAt(now);
+            if (entry.getId().equals(winningEntry.getId())) {
+                entry.setWinMode(removeWinnerFromWheel ? "remove" : "keep");
+            }
+        }
+        giveawayWheelEntryRepository.saveAll(matchingEntries);
     }
 
     private String buildDrawSnapshotHash(List<GiveawayWheelEntry> approvedEntries) {
@@ -331,6 +353,14 @@ public class GiveawayWheelService {
     }
 
     @Transactional
+    public void setPrizeValue(Long entryId, String prizeValue) {
+        GiveawayWheelEntry entry = findEntry(entryId);
+        entry.setPrizeValue(normalizePrizeValue(prizeValue));
+        entry.setUpdatedAt(Instant.now());
+        giveawayWheelEntryRepository.save(entry);
+    }
+
+    @Transactional
     public GiveawayWheelEntryResponse createEntry(
             String fullName,
             String entryPassword,
@@ -499,6 +529,7 @@ public class GiveawayWheelService {
                 entry.getId(),
                 entry.getFullName(),
                 entry.getEntryCount(),
+                entry.getPrizeValue(),
                 entry.getSubmittedEntryCount(),
                 entry.isExcludedFromWheel(),
                 entry.isWinner(),
@@ -527,6 +558,7 @@ public class GiveawayWheelService {
                 entry.getReviewProofImagePath(),
                 entry.getFacebookProfileImagePath(),
                 entry.getEntryCount(),
+                entry.getPrizeValue(),
                 entry.getSubmittedEntryCount(),
                 entry.isExcludedFromWheel(),
                 entry.isWinner(),
@@ -556,6 +588,7 @@ public class GiveawayWheelService {
                 entry.getReviewProofImagePath(),
                 entry.getFacebookProfileImagePath(),
                 entry.getEntryCount(),
+                entry.getPrizeValue(),
                 entry.getSubmittedEntryCount(),
                 entry.isExcludedFromWheel(),
                 entry.isWinner(),
@@ -840,6 +873,17 @@ public class GiveawayWheelService {
 
     private String normalizeText(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private String normalizePrizeValue(String value) {
+        String normalized = normalizeText(value).toLowerCase();
+        if (normalized.isEmpty()) {
+            return null;
+        }
+        if (!PRIZE_VALUES.contains(normalized)) {
+            throw new IllegalArgumentException("Prize must be grandprize, 1000, 500, or 300.");
+        }
+        return normalized;
     }
 
     private boolean hasValue(String value) {

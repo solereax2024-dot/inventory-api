@@ -37,12 +37,25 @@ public class AdminGiveawayWheelController {
         return ResponseEntity.noContent().build();
     }
 
+    @PatchMapping("/entries/{entryId}/prize")
+    public ResponseEntity<Void> setPrizeValue(@PathVariable Long entryId, @RequestParam(name = "value", required = false) String value) {
+        giveawayWheelService.setPrizeValue(entryId, value);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/draw")
     public ResponseEntity<GiveawayWheelDrawResponse> drawWinner(@RequestBody(required = false) GiveawayWheelDrawRequest request) {
         boolean removeWinnerFromWheel = request != null && request.removeWinnerFromWheel();
+        String prizeValue = request == null ? null : request.prizeValue();
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(giveawayWheelService.drawWinner(removeWinnerFromWheel));
+                .body(giveawayWheelService.drawWinner(removeWinnerFromWheel, prizeValue));
+    }
+
+    @PatchMapping("/entries/{entryId}/winner/decision")
+    public ResponseEntity<Void> decideWinner(@PathVariable Long entryId, @RequestParam(name = "remove") boolean remove) {
+        giveawayWheelService.decideWinner(entryId, remove);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/shuffle")

@@ -5,6 +5,7 @@ import {
   GIVEAWAY_WHEEL_MAX_UPLOAD_SIZE_BYTES,
   GIVEAWAY_WHEEL_PROOF_FIELDS,
   GIVEAWAY_WHEEL_PROFILE_FIELD,
+  GIVEAWAY_WHEEL_PRIZE_OPTIONS,
   GIVEAWAY_WHEEL_STORAGE_KEY,
   getGiveawayWheelImageSrc,
   getGiveawayWheelStatusLabel,
@@ -557,6 +558,7 @@ export default function GiveawayWheelPage() {
   const [hostSession, setHostSession] = useState(() => readHostSessionFromStorage());
   const [isDrawModeModalOpen, setIsDrawModeModalOpen] = useState(false);
   const [drawModeSelection, setDrawModeSelection] = useState(() => readDrawModePreference().mode);
+  const [prizeSelection, setPrizeSelection] = useState("grandprize");
   const [rememberDrawMode, setRememberDrawMode] = useState(() => readDrawModePreference().remember);
   const [isDrawModeConfirmed, setIsDrawModeConfirmed] = useState(false);
   const [hostStatusNotice, setHostStatusNotice] = useState("");
@@ -564,7 +566,9 @@ export default function GiveawayWheelPage() {
     isOpen: false,
     winnerName: "",
     winnerImageSrc: "",
+    prizeValue: "",
     removed: false,
+    decisionPending: false,
   });
   const [isPointerPing, setIsPointerPing] = useState(false);
   const [isPointerTickPulse, setIsPointerTickPulse] = useState(false);
@@ -665,11 +669,12 @@ export default function GiveawayWheelPage() {
     if (!winnerPopup.isOpen) {
       return undefined;
     }
+    if (winnerPopup.decisionPending) return undefined;
     const timeoutId = window.setTimeout(() => {
       setWinnerPopup((previous) => ({ ...previous, isOpen: false }));
     }, 7000);
     return () => window.clearTimeout(timeoutId);
-  }, [winnerPopup.isOpen]);
+  }, [winnerPopup.decisionPending, winnerPopup.isOpen]);
 
   useEffect(() => {
     return () => {
@@ -1218,7 +1223,7 @@ export default function GiveawayWheelPage() {
     }
   };
 
-  const runAdminDraw = async (removeWinnerFromWheel) => {
+  const runAdminDraw = async (prizeValue) => {
     if (isSpinning || approvedSegments.length === 0 || weightedSegments.length === 0) {
       return;
     }
@@ -1237,7 +1242,7 @@ export default function GiveawayWheelPage() {
       drawResult = await apiRequest(
         "/api/admin/settings/gaming/giveaway-wheel/draw",
         "POST",
-        { removeWinnerFromWheel: Boolean(removeWinnerFromWheel) },
+        { removeWinnerFromWheel: false, prizeValue },
         hostSession.token
       );
     } catch (error) {
@@ -1306,7 +1311,11 @@ export default function GiveawayWheelPage() {
             || drawResult?.winnerProfileImagePath
             || drawResult?.winnerFacebookProfileImagePath
         ),
+        prizeValue: GIVEAWAY_WHEEL_PRIZE_OPTIONS.find(
+          (option) => option.value === String(drawResult?.prizeValue || prizeSelection || "").trim()
+        )?.label || String(drawResult?.prizeValue || prizeSelection || "").trim(),
         removed: Boolean(drawResult?.winnerRemovedFromWheel),
+        decisionPending: true,
       });
     }, SPIN_DURATION_MS);
   };
@@ -1349,12 +1358,31 @@ export default function GiveawayWheelPage() {
     }, SPIN_DURATION_MS);
   };
 
-  const handleDrawModeAction = (mode) => {
-    const normalizedMode = mode === "REMOVE" ? "REMOVE" : "KEEP";
-    setDrawModeSelection(normalizedMode);
+  const handlePrizeAction = (prizeValue) => {
+    const normalizedPrize = GIVEAWAY_WHEEL_PRIZE_OPTIONS.some((option) => option.value === prizeValue)
+      ? prizeValue
+      : "grandprize";
+    setPrizeSelection(normalizedPrize);
     setIsDrawModeConfirmed(true);
     setIsDrawModeModalOpen(false);
-    flashHostStatusNotice(`Draw mode saved: ${normalizedMode === "REMOVE" ? "Remove Winner" : "Keep Winner"}. Tap center wheel to spin.`);
+    flashHostStatusNotice(`Prize selected: ${GIVEAWAY_WHEEL_PRIZE_OPTIONS.find((option) => option.value === normalizedPrize)?.label}. Tap center wheel to spin.`);
+  };
+
+  const handleWinnerDecision = async (remove) => {
+    const winnerEntryId = Number(latestDrawResult?.winnerEntryId) || 0;
+    if (!winnerEntryId || !hostSession?.token) return;
+    try {
+      await apiRequest(
+        `/api/admin/settings/gaming/giveaway-wheel/entries/${winnerEntryId}/winner/decision?remove=${String(Boolean(remove))}`,
+        "PATCH",
+        undefined,
+        hostSession.token
+      );
+      setWinnerPopup((previous) => ({ ...previous, removed: Boolean(remove), decisionPending: false }));
+      await loadWheelEntries();
+    } catch (error) {
+      flashHostStatusNotice(error?.message || "Unable to save the winner decision.");
+    }
   };
 
   const handleSpinAttempt = () => {
@@ -1367,11 +1395,11 @@ export default function GiveawayWheelPage() {
     }
 
     if (!isDrawModeConfirmed) {
-      flashHostStatusNotice("Set draw mode first via the options icon.");
+      setIsDrawModeModalOpen(true);
       return;
     }
 
-    runAdminDraw(drawModeSelection === "REMOVE");
+    runAdminDraw(prizeSelection);
   };
 
   const handleVisualShuffle = () => {
@@ -2472,36 +2500,18 @@ export default function GiveawayWheelPage() {
         <div className="modal-overlay" onClick={() => setIsDrawModeModalOpen(false)}>
           <section className="modal-panel modal-panel-compact confirm-action-modal giveaway-wheel-host-controls-modal" onClick={(event) => event.stopPropagation()}>
             <div className="confirm-action-head">
-              <h3>Choose Draw Mode</h3>
+              <h3>What is the price for this?</h3>
               <button type="button" className="modal-close-btn" onClick={() => setIsDrawModeModalOpen(false)} aria-label="Close draw mode modal">✕</button>
             </div>
             <div className="confirm-action-body giveaway-wheel-host-controls-body">
-              <p className="confirm-action-copy">For fairness, decide if winner should stay in the wheel or be removed after winning.</p>
-              <div className="giveaway-wheel-draw-mode-grid">
-                <button
-                  type="button"
-                  className={`giveaway-wheel-draw-mode-card${drawModeSelection === "KEEP" ? " is-selected" : ""}`}
-                  onClick={() => setDrawModeSelection("KEEP")}
-                >
-                  <strong>Keep Winner</strong>
-                  <p>Winner stays in the wheel and can win again in future draws.</p>
-                </button>
-                <button
-                  type="button"
-                  className={`giveaway-wheel-draw-mode-card${drawModeSelection === "REMOVE" ? " is-selected" : ""}`}
-                  onClick={() => setDrawModeSelection("REMOVE")}
-                >
-                  <strong>Remove Winner</strong>
-                  <p>Winner is excluded from the next draws after winning.</p>
-                </button>
-              </div>
-              <label className="confirm-action-field giveaway-wheel-draw-mode-remember">
-                <input
-                  type="checkbox"
-                  checked={rememberDrawMode}
-                  onChange={(event) => setRememberDrawMode(event.target.checked)}
-                />
-                <span>Remember this draw mode for this session</span>
+              <p className="confirm-action-copy">Select the prize assigned to the winner before starting the live spin.</p>
+              <label className="confirm-action-field">
+                <span>Prize</span>
+                <select value={prizeSelection} onChange={(event) => setPrizeSelection(event.target.value)}>
+                  {GIVEAWAY_WHEEL_PRIZE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
               </label>
               <div className="giveaway-wheel-host-audio-controls">
                 <button
@@ -2542,10 +2552,10 @@ export default function GiveawayWheelPage() {
               <button
                 type="button"
                 className="btn-primary giveaway-wheel-modal-btn"
-                onClick={() => handleDrawModeAction(drawModeSelection)}
+                onClick={() => handlePrizeAction(prizeSelection)}
                 disabled={isSpinning}
               >
-                Save Draw Mode
+                Save Prize & Continue
               </button>
             </div>
           </section>
@@ -2733,7 +2743,7 @@ export default function GiveawayWheelPage() {
       ) : null}
 
       {winnerPopup.isOpen ? (
-        <div className="giveaway-wheel-winner-popup-overlay" onClick={() => setWinnerPopup((previous) => ({ ...previous, isOpen: false }))}>
+        <div className="giveaway-wheel-winner-popup-overlay" onClick={() => { if (!winnerPopup.decisionPending) setWinnerPopup((previous) => ({ ...previous, isOpen: false })); }}>
           <section className="giveaway-wheel-winner-popup" onClick={(event) => event.stopPropagation()}>
             <div className="giveaway-wheel-winner-confetti" aria-hidden="true">
               {Array.from({ length: 18 }).map((_, index) => <span key={`winner-confetti-${index}`} />)}
@@ -2750,16 +2760,18 @@ export default function GiveawayWheelPage() {
                 <p className="giveaway-wheel-winner-popup-label">Winner Selected</p>
                 <h3>{winnerPopup.winnerName}</h3>
                 <p className="giveaway-wheel-winner-popup-sub">Winner profile confirmed for this draw.</p>
+                <strong className="giveaway-wheel-winner-prize">Prize: {winnerPopup.prizeValue || "—"}</strong>
               </div>
             </div>
-            <p>{winnerPopup.removed ? "Removed from wheel for next draws." : "Stays on wheel for next draws."}</p>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => setWinnerPopup((previous) => ({ ...previous, isOpen: false }))}
-            >
-              Nice!
-            </button>
+            <p>{winnerPopup.decisionPending ? "Remove the entry in the wheel or keep it?" : (winnerPopup.removed ? "Removed from wheel for next draws." : "Stays on wheel for next draws.")}</p>
+            {winnerPopup.decisionPending ? (
+              <div className="giveaway-wheel-host-audio-controls">
+                <button type="button" className="button-secondary" onClick={() => handleWinnerDecision(true)}>Remove Entry</button>
+                <button type="button" className="btn-primary" onClick={() => handleWinnerDecision(false)}>Keep Entry</button>
+              </div>
+            ) : (
+              <button type="button" className="btn-primary" onClick={() => setWinnerPopup((previous) => ({ ...previous, isOpen: false }))}>Nice!</button>
+            )}
           </section>
         </div>
       ) : null}

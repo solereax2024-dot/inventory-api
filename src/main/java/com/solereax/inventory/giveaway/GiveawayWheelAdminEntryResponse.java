@@ -11,6 +11,7 @@ public record GiveawayWheelAdminEntryResponse(
         String reviewProofImagePath,
         String facebookProfileImagePath,
         int entryCount,
+        String prizeValue,
         int submittedEntryCount,
         boolean excludedFromWheel,
         boolean winner,

@@ -94,6 +94,7 @@ export default function GamingSettingsSection({
   onDrawGiveawayWheelWinner,
   onClearGiveawayWheelEntries,
   onResetGiveawayWheelWinner,
+  onSetGiveawayWheelPrizeValue,
   onDeleteGiveawayWheelEntry,
 }) {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
@@ -218,6 +219,7 @@ export default function GamingSettingsSection({
                 onDrawWinner={onDrawGiveawayWheelWinner}
                 onClearEntries={onClearGiveawayWheelEntries}
                 onResetWinnerStatus={onResetGiveawayWheelWinner}
+                onSetPrizeValue={onSetGiveawayWheelPrizeValue}
                 onDeleteEntry={onDeleteGiveawayWheelEntry}
               />
             </div>

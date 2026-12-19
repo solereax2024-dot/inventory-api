@@ -2,6 +2,12 @@ export const GIVEAWAY_WHEEL_ROUTE = "/giveaway-wheel";
 export const GIVEAWAY_WHEEL_ALIAS_ROUTE = "/giveaway-2";
 export const GIVEAWAY_WHEEL_STORAGE_KEY = "giveawayWheelLastEntryId";
 export const GIVEAWAY_WHEEL_MAX_UPLOAD_SIZE_BYTES = 25 * 1024 * 1024;
+export const GIVEAWAY_WHEEL_PRIZE_OPTIONS = [
+  { value: "grandprize", label: "Grand Prize" },
+  { value: "1000", label: "1000" },
+  { value: "500", label: "500" },
+  { value: "300", label: "300" },
+];
 
 export const GIVEAWAY_WHEEL_PROOF_FIELDS = [
   {

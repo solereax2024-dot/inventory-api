@@ -492,6 +492,27 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
     }
   };
 
+  const handleSetGiveawayWheelPrizeValue = async (entryId, prizeValue) => {
+    if (!token || !entryId) return null;
+    setGiveawayWheelEntryActionKey(`prize-${entryId}`);
+    setMessage("");
+    try {
+      await apiRequest(
+        `/api/admin/settings/gaming/giveaway-wheel/entries/${entryId}/prize?value=${encodeURIComponent(prizeValue || "")}`,
+        "PATCH",
+        undefined,
+        token
+      );
+      await refreshGiveawayWheelEntries();
+      return true;
+    } catch (err) {
+      setMessage(err.message || "Unable to save the wheel prize.");
+      return null;
+    } finally {
+      setGiveawayWheelEntryActionKey("");
+    }
+  };
+
   const handleShuffleGiveawayWheel = async () => {
     if (!token) return;
 
@@ -2581,6 +2602,7 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
            onApproveGiveawayWheelProof={handleApproveGiveawayWheelProof}
            onRejectGiveawayWheelProof={handleRejectGiveawayWheelProof}
             onSetGiveawayWheelDummyStatus={handleSetGiveawayWheelDummyStatus}
+            onSetGiveawayWheelPrizeValue={handleSetGiveawayWheelPrizeValue}
            onShuffleGiveawayWheel={handleShuffleGiveawayWheel}
            onDrawGiveawayWheelWinner={handleDrawGiveawayWheelWinner}
            onClearGiveawayWheelEntries={handleClearGiveawayWheelEntries}

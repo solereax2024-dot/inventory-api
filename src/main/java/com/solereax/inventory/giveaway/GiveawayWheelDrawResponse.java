@@ -15,7 +15,8 @@ public record GiveawayWheelDrawResponse(
         int winningTicketIndex,
         int winnerTicketOffset,
         String drawSnapshotHash,
-        Instant drawnAt
+        Instant drawnAt,
+        String prizeValue
 ) {
 }
 

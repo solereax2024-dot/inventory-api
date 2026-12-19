@@ -6,6 +6,7 @@ public record GiveawayWheelEntrySummaryResponse(
         Long id,
         String fullName,
         int entryCount,
+        String prizeValue,
         int submittedEntryCount,
         boolean excludedFromWheel,
         boolean winner,

@@ -87,6 +87,9 @@ public class GiveawayWheelEntry {
     @Column(name = "entry_count", nullable = false)
     private int entryCount;
 
+    @Column(name = "prize_value", length = 30)
+    private String prizeValue;
+
     @Column(name = "is_dummy", nullable = false)
     private boolean dummy = false;
 

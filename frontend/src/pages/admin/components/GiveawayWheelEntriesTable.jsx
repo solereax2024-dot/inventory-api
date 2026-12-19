@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { ConfirmActionModal } from "../../../components/modals/admin";
 import {
   GIVEAWAY_WHEEL_PROOF_FIELDS,
+  GIVEAWAY_WHEEL_PRIZE_OPTIONS,
   getGiveawayWheelImageSrc,
 } from "../../../constants/giveawayWheel";
 
@@ -141,6 +142,7 @@ export default function GiveawayWheelEntriesTable({
   onToggleDummyStatus,
   onClearEntries,
   onResetWinnerStatus,
+  onSetPrizeValue,
   onDeleteEntry,
 }) {
   const [query, setQuery] = useState("");
@@ -161,7 +163,7 @@ export default function GiveawayWheelEntriesTable({
   const isClearingEntries = actionKey === "clear-wheel-entries";
   const isResettingWinner = String(actionKey || "").startsWith("reset-winner-");
   const isWheelActionBusy = isDrawingWinner || isShufflingWheel || isResettingWinner;
-  const totalColumns = 10;
+  const totalColumns = 11;
 
   const filteredEntries = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -352,6 +354,7 @@ export default function GiveawayWheelEntriesTable({
               <th>Full Name</th>
               <th>Total Entry</th>
               <th>Dummy</th>
+              <th>Prize</th>
               {IMAGE_COLUMNS.map((column) => <th key={column.key}>{column.label}</th>)}
               <th>Rejected Reason</th>
               <th>Updated</th>
@@ -438,6 +441,19 @@ export default function GiveawayWheelEntriesTable({
                       </button>
                       <small className="field-hint">Status: {entry.dummy ? "Yes" : "No"}</small>
                     </div>
+                  </td>
+                  <td>
+                    <select
+                      value={entry.prizeValue || ""}
+                      onChange={(event) => onSetPrizeValue?.(entry.id, event.target.value)}
+                      disabled={Boolean(actionKey) || !onSetPrizeValue}
+                      aria-label={`Prize for ${entry.fullName}`}
+                    >
+                      <option value="">Unassigned</option>
+                      {GIVEAWAY_WHEEL_PRIZE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
                   </td>
                   {IMAGE_COLUMNS.map((column) => {
                     const proof = entry?.[column.proofKey] || null;
