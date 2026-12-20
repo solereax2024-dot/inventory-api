@@ -157,7 +157,7 @@ function inferTargetProductBrand(rawProductIds, productOptions) {
       .map((product) => String(product?.brand || "").trim())
       .filter(Boolean)
   );
-  return brands.size === 1 ? Array.from(brands)[0] : "";
+  return Array.from(brands).sort((a, b) => a.localeCompare(b)).join(", ");
 }
 
 function buildEditForm(promo, productOptions = []) {

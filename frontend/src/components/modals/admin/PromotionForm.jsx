@@ -72,6 +72,8 @@ export default function PromotionForm({ form, setForm, onGenerateCode, brandOpti
   const isSpecificProductTarget = targetMode === TARGET_MODES.SPECIFIC_PRODUCTS;
   const selectedProductIds = parseCsvValues(form.targetProductIds);
   const selectedProductIdSet = new Set(selectedProductIds);
+  const selectedProductBrands = parseCsvValues(form.targetProductBrand);
+  const selectedProductBrandSet = new Set(selectedProductBrands);
   const visibleProductOptionsMap = new Map();
 
   (productOptions || []).forEach((product) => {
@@ -80,7 +82,7 @@ export default function PromotionForm({ form, setForm, onGenerateCode, brandOpti
     if (!productId) {
       return;
     }
-    if (form.targetProductBrand && productBrand !== form.targetProductBrand && !selectedProductIdSet.has(productId)) {
+    if (selectedProductBrands.length > 0 && !selectedProductBrandSet.has(productBrand) && !selectedProductIdSet.has(productId)) {
       return;
     }
     visibleProductOptionsMap.set(productId, product);
@@ -264,23 +266,14 @@ export default function PromotionForm({ form, setForm, onGenerateCode, brandOpti
       }) : null}
       {isSpecificProductTarget ? (
         <>
-          <div>
-            <label className="field-label">Brand</label>
-            <select
-              value={form.targetProductBrand || ""}
-              onChange={(e) => setForm((prev) => ({
-                ...prev,
-                targetProductBrand: e.target.value,
-                targetProductIds: ""
-              }))}
-            >
-              <option value="">Select brand</option>
-              {brandOptions.map((brand) => (
-                <option key={brand} value={brand}>{brand}</option>
-              ))}
-            </select>
-            <small className="field-hint">Choose the brand first so the product list stays fast and focused.</small>
-          </div>
+          {renderMultiSelect({
+            label: "Filter by Brands (optional)",
+            field: "targetProductBrand",
+            options: brandOptions,
+            value: form.targetProductBrand,
+            setForm,
+            hint: "Choose one or more brands to filter the product list. Leave blank to see all brands."
+          })}
           <div>
             <label className="field-label">Product Name</label>
             <select
@@ -288,22 +281,21 @@ export default function PromotionForm({ form, setForm, onGenerateCode, brandOpti
               className="promo-target-select"
               size={Math.min(Math.max(visibleProductOptions.length || 4, 4), 8)}
               value={selectedProductIds}
-              disabled={!form.targetProductBrand && selectedProductIds.length === 0}
               onChange={(e) => updateCsvSelection(setForm, "targetProductIds", Array.from(e.target.selectedOptions).map((option) => option.value))}
             >
               {visibleProductOptions.length > 0 ? (
                 visibleProductOptions.map((product) => (
                   <option key={product.id} value={String(product.id)}>
-                    {product.name}
+                    {product.brand ? `${product.brand} — ${product.name}` : product.name}
                   </option>
                 ))
               ) : (
                 <option value="" disabled>
-                  {form.targetProductBrand ? "No products available" : "Select a brand first"}
+                  "No products available"
                 </option>
               )}
             </select>
-            <small className="field-hint">Selected products automatically include all their colorways.</small>
+            <small className="field-hint">Hold Command or Ctrl to select multiple products across brands. Selected products automatically include all their colorways.</small>
           </div>
         </>
       ) : null}
