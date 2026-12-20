@@ -61,6 +61,14 @@ public class PromotionService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasActiveSale() {
+        Instant now = Instant.now();
+        return promotionRepository.findAllByActiveTrue().stream()
+                .anyMatch(promotion -> PromotionTargetingSupport.isSalePromotion(promotion)
+                        && PromotionTargetingSupport.isActiveNow(promotion, now));
+    }
+
     @Transactional
     public PromotionResponse createPromotion(CreatePromotionRequest request) {
         Promotion promotion = new Promotion();

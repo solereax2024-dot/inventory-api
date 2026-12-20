@@ -610,7 +610,8 @@ export default function ReservePage() {
 
   const backToCollectionsPath = useMemo(() => {
     const raw = (location.state && location.state.fromCollectionsQuery) || "";
-    return raw ? `/collections?${raw}` : "/collections";
+    const path = location.state?.fromCollectionsPath === "/sale" ? "/sale" : "/collections";
+    return raw ? `${path}?${raw}` : path;
   }, [location.state]);
 
   const brandCollectionsPath = useMemo(() => {
@@ -625,7 +626,10 @@ export default function ReservePage() {
     if (colorway) params.set("colorway", colorway);
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     navigate(`/reserve/${nextProductId}?${params.toString()}`, {
-      state: { fromCollectionsQuery: (location.state && location.state.fromCollectionsQuery) || "" }
+      state: {
+        fromCollectionsQuery: (location.state && location.state.fromCollectionsQuery) || "",
+        fromCollectionsPath: location.state?.fromCollectionsPath
+      }
     });
   };
 
@@ -1067,9 +1071,9 @@ export default function ReservePage() {
 
         {/* Breadcrumb */}
         <nav className="reserve-breadcrumb" aria-label="Breadcrumb">
-          <Link className="reserve-page-crumb-link reserve-back-link" to="/collections">
+          <Link className="reserve-page-crumb-link reserve-back-link" to={backToCollectionsPath}>
             <span className="reserve-back-arrow" aria-hidden="true">←</span>
-            Collections
+            {location.state?.fromCollectionsPath === "/sale" ? "Sale" : "Collections"}
           </Link>
           <span className="reserve-page-crumb-separator" aria-hidden="true">/</span>
           {product.brand ? (

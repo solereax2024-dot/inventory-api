@@ -43,7 +43,9 @@ export default function SiteHeader({
   const location = useLocation();
   const navigate = useNavigate();
   const isAdminPath = location.pathname.startsWith("/admin");
+  const isSalePath = location.pathname === "/sale" || location.pathname === "/sale/";
   const isCatalogPath =
+    isSalePath ||
     location.pathname === "/collections" ||
     location.pathname.startsWith("/collections/") ||
     location.pathname === "/collection" ||
@@ -51,7 +53,6 @@ export default function SiteHeader({
   const isFeaturedPath = location.pathname === "/featured" || location.pathname.startsWith("/featured/");
   const activeDepartment = (new URLSearchParams(location.search).get("department") || "").toUpperCase();
   const activeStock = (new URLSearchParams(location.search).get("stock") || "").toUpperCase();
-  const activeSale = (new URLSearchParams(location.search).get("sale") || "").toLowerCase();
   const activeKeyword = (new URLSearchParams(location.search).get("q") || "").trim().toLowerCase();
 
   const navLinks = [
@@ -59,7 +60,7 @@ export default function SiteHeader({
     { label: "Men", to: "/collections?department=MEN", isActive: isCatalogPath && activeDepartment === "MEN" },
     { label: "Women", to: "/collections?department=WOMEN", isActive: isCatalogPath && activeDepartment === "WOMEN" },
     { label: "Kids", to: "/collections?q=kids", isActive: isCatalogPath && activeKeyword === "kids" },
-    { label: "Sale", to: "/collections?sale=true", isActive: isCatalogPath && activeSale === "true" },
+    { label: "Sale", to: "/sale", isActive: isSalePath },
     { label: "Featured", to: "/featured", isActive: isFeaturedPath || (isCatalogPath && activeStock === "IN_STOCK") },
     ...(isGiveawayGameVisible ? [
       { label: "Giveaway", to: "/giveaway-game", isActive: location.pathname.startsWith("/giveaway-game") || location.pathname.startsWith("/tetris-game") },

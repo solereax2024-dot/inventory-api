@@ -33,6 +33,8 @@ public class SecurityConfig {
                                 "/collections",
                                 "/collections/",
                                 "/collections/**",
+                                "/sale",
+                                "/sale/",
                                 "/featured",
                                 "/featured/",
                                 "/featured/**",

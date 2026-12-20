@@ -39,6 +39,7 @@ public class CollectionSharePreviewController {
     @GetMapping(value = {
             "/collections", "/collections/", "/collections/**",
             "/collection", "/collection/", "/collection/**",
+            "/sale", "/sale/",
             "/featured", "/featured/", "/featured/**",
             "/feature", "/feature/", "/feature/**",
             "/shop", "/shop/", "/shop/**",
@@ -90,6 +91,9 @@ public class CollectionSharePreviewController {
         String departmentValue = humanize(department);
         boolean brandsPage = path != null && path.startsWith("/brands");
 
+        if ("/sale".equals(path) || "/sale/".equals(path)) {
+            return "Sale | Sole Reax PH";
+        }
         if (!brandValue.isBlank() && !departmentValue.isBlank()) {
             return brandValue + " " + departmentValue + " Collection | Sole Reax PH";
         }
@@ -107,6 +111,9 @@ public class CollectionSharePreviewController {
         String departmentValue = humanize(department);
         boolean brandsPage = path != null && path.startsWith("/brands");
 
+        if ("/sale".equals(path) || "/sale/".equals(path)) {
+            return "Explore sale sneakers and current promotions at Sole Reax PH.";
+        }
         if (!brandValue.isBlank() && !departmentValue.isBlank()) {
             return "Browse " + brandValue + " " + departmentValue + " sneaker colorways and reserve your size on Sole Reax PH.";
         }

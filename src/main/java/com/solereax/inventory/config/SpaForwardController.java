@@ -15,6 +15,7 @@ public class SpaForwardController {
         "/",
         "/collection", "/collection/", "/collection/**",
         "/collections", "/collections/", "/collections/**",
+        "/sale", "/sale/",
         "/featured", "/featured/", "/featured/**",
         "/feature", "/feature/", "/feature/**",
         "/brands", "/brands/", "/brands/**",

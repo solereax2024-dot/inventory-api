@@ -15,6 +15,7 @@ import GiveawayUnavailableModalPage from "./pages/customer/GiveawayUnavailableMo
 import AdminPage from "./pages/admin/AdminPage";
 import { DEFAULT_THEME, THEMES } from "./constants/themes";
 import { trackMetaEvent } from "./utils/tracking";
+import { getLandingPath, getLegacySalePath } from "./utils/catalogRoutes";
 import "./styles/modals.css";
 import "./styles/theme-picker-modal.css";
 
@@ -61,6 +62,44 @@ const MODAL_SCROLL_LOCK_SELECTOR = [
   ".tetris-player-modal-backdrop",
   '[role="dialog"][aria-modal="true"]',
 ].join(", ");
+
+function HomeRedirect() {
+  const location = useLocation();
+  const [hasActiveSale, setHasActiveSale] = useState(null);
+
+  useEffect(() => {
+    let finished = false;
+    const finish = (active) => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(timeout);
+      setHasActiveSale(active);
+    };
+    const timeout = window.setTimeout(() => finish(false), 8000);
+
+    apiRequest("/api/public/promotions/active-sale")
+      .then((data) => finish(data?.active === true))
+      .catch(() => finish(false));
+
+    return () => {
+      finished = true;
+      window.clearTimeout(timeout);
+    };
+  }, []);
+
+  if (hasActiveSale === null) {
+    return <main className="container container-customer" role="status">Loading collections...</main>;
+  }
+
+  return <Navigate to={getLandingPath(hasActiveSale, location.search, location.hash)} replace />;
+}
+
+function CollectionsRoute(props) {
+  const location = useLocation();
+  const legacySalePath = getLegacySalePath(location.search, location.hash);
+  if (legacySalePath) return <Navigate to={legacySalePath} replace />;
+  return <CustomerPage {...props} />;
+}
 
 export default function App() {
   const location = useLocation();
@@ -310,7 +349,9 @@ export default function App() {
   }, [isDarkMode]);
 
   useEffect(() => {
-    document.title = "Sole Reax PH | Official Site";
+    document.title = location.pathname === "/sale" || location.pathname === "/sale/"
+      ? "Sale | Sole Reax PH"
+      : "Sole Reax PH | Official Site";
   }, [location.pathname]);
 
   useEffect(() => {
@@ -404,8 +445,9 @@ export default function App() {
         onThemeColorClick={isThemeCustomizationEnabled ? () => setIsThemePickerOpen(true) : undefined}
       />
       <Routes>
-        <Route path="/" element={<Navigate to="/collections" replace />} />
-        <Route path="/collections" element={<CustomerPage searchText={searchText} setSearchText={setSearchText} onCatalogNavChange={setCatalogNav} />} />
+        <Route path="/" element={<HomeRedirect />} />
+        <Route path="/collections" element={<CollectionsRoute searchText={searchText} setSearchText={setSearchText} onCatalogNavChange={setCatalogNav} />} />
+        <Route path="/sale" element={<CustomerPage saleOnly searchText={searchText} setSearchText={setSearchText} onCatalogNavChange={setCatalogNav} />} />
         <Route path="/featured" element={<FeaturedPage onCatalogNavChange={setCatalogNav} />} />
         <Route path="/feature" element={<Navigate to="/featured" replace />} />
         <Route path="/collection" element={<Navigate to="/collections" replace />} />

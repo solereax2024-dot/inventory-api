@@ -12,7 +12,7 @@ import "../../styles/popular-rail.css";
 
 const SALE_BANNER_VARIANT = "luxe";
 
-export default function CustomerPage({ searchText, setSearchText, onCatalogNavChange = () => {} }) {
+export default function CustomerPage({ searchText, setSearchText, onCatalogNavChange = () => {}, saleOnly = false }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [catalogProducts, setCatalogProducts] = useState([]);
@@ -127,10 +127,7 @@ export default function CustomerPage({ searchText, setSearchText, onCatalogNavCh
     const q = (searchParams.get("stock") || "").trim().toUpperCase();
     return ["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK"].includes(q) ? q : "ALL";
   }, [searchParams]);
-  const saleFilter = useMemo(() => {
-    const q = (searchParams.get("sale") || "").trim().toLowerCase();
-    return q === "true";
-  }, [searchParams]);
+  const saleFilter = saleOnly;
   const categoryOptions = useMemo(() => ["ALL", ...(catalogFacets.categories || [])], [catalogFacets.categories]);
   const productTypeOptions = useMemo(() => ["ALL", ...(catalogFacets.productTypes || [])], [catalogFacets.productTypes]);
 
@@ -170,7 +167,7 @@ export default function CustomerPage({ searchText, setSearchText, onCatalogNavCh
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [brandFilter, departmentFilter, categoryFilter, productTypeFilter, sortBy, searchText, sizeFilter, stockFilter, colorwayFilter]);
+  }, [brandFilter, departmentFilter, categoryFilter, productTypeFilter, sortBy, searchText, sizeFilter, stockFilter, colorwayFilter, saleFilter]);
 
   const catalogPageSize = isDesktopCatalog ? CATALOG_PAGE_SIZE : 12;
   const activeFilterCount = [
@@ -372,7 +369,7 @@ export default function CustomerPage({ searchText, setSearchText, onCatalogNavCh
     if (preferredSize) params.set("size", preferredSize);
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     navigate(`/reserve/${productId}?${params.toString()}`, {
-      state: { fromCollectionsQuery: searchParams.toString() }
+      state: { fromCollectionsQuery: searchParams.toString(), fromCollectionsPath: saleFilter ? "/sale" : "/collections" }
     });
   };
 
@@ -400,13 +397,13 @@ export default function CustomerPage({ searchText, setSearchText, onCatalogNavCh
   useEffect(() => {
     const payload = {
       content_type: "product_catalog",
-      page_path: "/collections"
+      page_path: saleFilter ? "/sale" : "/collections"
     };
     if (brandFilter !== "ALL") payload.brand = brandFilter;
     if (departmentFilter !== "ALL") payload.department = departmentFilter;
     if (searchText.trim()) payload.search_string = searchText.trim();
     trackMetaEvent("ViewContent", payload);
-  }, [brandFilter, departmentFilter, searchText]);
+  }, [brandFilter, departmentFilter, searchText, saleFilter]);
 
   const resetCatalogFilters = () => {
     const next = new URLSearchParams(searchParams);
@@ -415,7 +412,12 @@ export default function CustomerPage({ searchText, setSearchText, onCatalogNavCh
     next.delete("stock");
     next.delete("sale");
     next.delete("q");
-    setSearchParams(next, { replace: true });
+    if (saleFilter) {
+      const search = next.toString();
+      navigate(`/collections${search ? `?${search}` : ""}`, { replace: true });
+    } else {
+      setSearchParams(next, { replace: true });
+    }
     setSearchText("");
     setCategoryFilter("ALL");
     setProductTypeFilter("ALL");
@@ -449,7 +451,7 @@ export default function CustomerPage({ searchText, setSearchText, onCatalogNavCh
 
       {brandFilter !== "ALL" ? (
         <nav className="reserve-breadcrumb" aria-label="Breadcrumb">
-          <Link className="reserve-page-crumb-link reserve-back-link" to="/collections">
+          <Link className="reserve-page-crumb-link reserve-back-link" to={saleFilter ? "/sale" : "/collections"}>
             <span className="reserve-back-arrow" aria-hidden="true">←</span>
             Collections
           </Link>
