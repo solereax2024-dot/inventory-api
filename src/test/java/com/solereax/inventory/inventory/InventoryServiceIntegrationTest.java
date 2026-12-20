@@ -12,6 +12,7 @@ import com.solereax.inventory.promotion.PromotionRepository;
 import com.solereax.inventory.promotion.PromotionService;
 import com.solereax.inventory.promotion.PromotionTargetingSupport;
 import com.solereax.inventory.promotion.dto.PromotionValidationResponse;
+import com.solereax.inventory.promotion.dto.UpdatePromotionRequest;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -439,6 +440,8 @@ class InventoryServiceIntegrationTest {
         promotion.setDescription("[SALE] Scheduled launch promo");
         promotion.setDiscountType(PromotionDiscountType.PERCENT);
         promotion.setDiscountValue(new BigDecimal("20.00"));
+        promotion.setMinOrderAmount(new BigDecimal("5000.00"));
+        promotion.setMaxDiscountAmount(new BigDecimal("1000.00"));
         promotion.setStartsAt(Instant.now().plus(2, ChronoUnit.DAYS));
         promotion.setEndsAt(Instant.now().plus(5, ChronoUnit.DAYS));
         promotion.setActive(true);
@@ -466,7 +469,37 @@ class InventoryServiceIntegrationTest {
         assertThat(response.items().getFirst().salePromotions()).hasSize(1);
         assertThat(response.items().getFirst().salePromotions().getFirst().name()).isEqualTo("9.9 Early Access");
         assertThat(response.items().getFirst().salePromotions().getFirst().activeNow()).isFalse();
+        assertThat(response.items().getFirst().salePromotions().getFirst().minOrderAmount()).isEqualByComparingTo("5000.00");
+        assertThat(response.items().getFirst().salePromotions().getFirst().maxDiscountAmount()).isEqualByComparingTo("1000.00");
         assertThat(response.items().getFirst().salePromotions().getFirst().startsAt()).isEqualTo(promotion.getStartsAt());
+    }
+
+    @Test
+    void updatingSpecificProductsClearsPreviousBrandRestriction() {
+        Promotion promotion = new Promotion();
+        promotion.setCode("SALE-AUTO-SCOPE-TEST");
+        promotion.setName("Multi-brand sale");
+        promotion.setDescription("[SALE]");
+        promotion.setDiscountType(PromotionDiscountType.PERCENT);
+        promotion.setDiscountValue(new BigDecimal("20.00"));
+        promotion.setActive(true);
+        promotion.setTargetBrands("ASICS");
+        promotion.setTargetProductIds("10,20");
+        Promotion saved = promotionRepository.save(promotion);
+
+        promotionService.updatePromotion(saved.getId(), new UpdatePromotionRequest(
+                null, null, null, null, null, null, null, null, null, null, null, null,
+                "", "", "", "10,20", null
+        ));
+
+        Promotion updated = promotionRepository.findById(saved.getId()).orElseThrow();
+        assertThat(updated.getTargetBrands()).isNull();
+        assertThat(PromotionTargetingSupport.hasAnyMatchingItem(updated, List.of(
+                new PromotionTargetingSupport.PromotionLineItem(20L, "CROCS", null, null, false, 1)
+        ))).isTrue();
+        assertThat(PromotionTargetingSupport.hasAnyMatchingItem(updated, List.of(
+                new PromotionTargetingSupport.PromotionLineItem(30L, "CROCS", null, null, false, 1)
+        ))).isFalse();
     }
 
     @Test

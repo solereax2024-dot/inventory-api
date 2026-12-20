@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, Copy, PlusCircle, ShieldCheck, ShieldOff, Trash2, WandSparkles } from "lucide-react";
+import { CalendarClock, Copy, Eye, PlusCircle, ShieldCheck, ShieldOff, Trash2, WandSparkles } from "lucide-react";
 import { apiRequest } from "../../../utils/api";
 import { PHP_CURRENCY } from "../../../utils/price";
 import {
@@ -39,7 +39,6 @@ const DEFAULT_FORM = {
   targetBrands: "",
   targetCategories: "",
   targetProductTypes: "",
-  targetProductBrand: "",
   targetProductIds: "",
   targetMode: TARGET_MODES.ALL,
   buyOneTakeOne: false
@@ -113,15 +112,15 @@ function normalizePromotion(promo) {
 }
 
 function getPromotionTargetMode(promo) {
+  if (promo.targetProductIds) return TARGET_MODES.SPECIFIC_PRODUCTS;
   if (promo.targetBrands) return TARGET_MODES.BRANDS;
   if (promo.targetCategories) return TARGET_MODES.CATEGORIES;
   if (promo.targetProductTypes) return TARGET_MODES.PRODUCT_TYPES;
-  if (promo.targetProductIds) return TARGET_MODES.SPECIFIC_PRODUCTS;
   return TARGET_MODES.ALL;
 }
 
 function buildPromoPayload(form, options = {}) {
-  const { preserveSaleCode = false } = options;
+  const { preserveSaleCode = false, clearUnusedTargets = false } = options;
   const fallbackCode = buildVoucherCode();
   const normalizedCode = form.promoType === PROMO_TYPES.SALE
     ? (preserveSaleCode
@@ -129,6 +128,9 @@ function buildPromoPayload(form, options = {}) {
       : `SALE-AUTO-${Date.now()}`)
     : ((form.code || "").trim().toUpperCase() || fallbackCode);
   const targetMode = form.targetMode || TARGET_MODES.ALL;
+  const targetValue = (mode, value) => targetMode === mode
+    ? (String(value || "").trim() || (clearUnusedTargets ? "" : null))
+    : (clearUnusedTargets ? "" : null);
   return {
     code: normalizedCode,
     name: String(form.name || "").trim(),
@@ -142,25 +144,15 @@ function buildPromoPayload(form, options = {}) {
     endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
     active: Boolean(form.active),
     lowStockOnly: Boolean(form.lowStockOnly),
-    targetBrands: targetMode === TARGET_MODES.BRANDS ? (String(form.targetBrands || "").trim() || null) : null,
-    targetCategories: targetMode === TARGET_MODES.CATEGORIES ? (String(form.targetCategories || "").trim() || null) : null,
-    targetProductTypes: targetMode === TARGET_MODES.PRODUCT_TYPES ? (String(form.targetProductTypes || "").trim() || null) : null,
-    targetProductIds: targetMode === TARGET_MODES.SPECIFIC_PRODUCTS ? (String(form.targetProductIds || "").trim() || null) : null,
+    targetBrands: targetValue(TARGET_MODES.BRANDS, form.targetBrands),
+    targetCategories: targetValue(TARGET_MODES.CATEGORIES, form.targetCategories),
+    targetProductTypes: targetValue(TARGET_MODES.PRODUCT_TYPES, form.targetProductTypes),
+    targetProductIds: targetValue(TARGET_MODES.SPECIFIC_PRODUCTS, form.targetProductIds),
     buyOneTakeOne: Boolean(form.buyOneTakeOne)
   };
 }
 
-function inferTargetProductBrand(rawProductIds, productOptions) {
-  const brands = new Set(
-    parseCsvValues(rawProductIds)
-      .map((id) => (productOptions || []).find((product) => String(product.id) === String(id)))
-      .map((product) => String(product?.brand || "").trim())
-      .filter(Boolean)
-  );
-  return Array.from(brands).sort((a, b) => a.localeCompare(b)).join(", ");
-}
-
-function buildEditForm(promo, productOptions = []) {
+function buildEditForm(promo) {
   return {
     promoType: promo.promoType || PROMO_TYPES.VOUCHER,
     code: promo.code || "",
@@ -178,7 +170,6 @@ function buildEditForm(promo, productOptions = []) {
     targetBrands: promo.targetBrands || "",
     targetCategories: promo.targetCategories || "",
     targetProductTypes: promo.targetProductTypes || "",
-    targetProductBrand: inferTargetProductBrand(promo.targetProductIds, productOptions),
     targetProductIds: promo.targetProductIds || "",
     targetMode: getPromotionTargetMode(promo),
     buyOneTakeOne: Boolean(promo.buyOneTakeOne)
@@ -186,21 +177,37 @@ function buildEditForm(promo, productOptions = []) {
 }
 
 function formatProductTargets(rawProductIds, productOptionsById) {
+  const labels = getProductTargetLabels(rawProductIds, productOptionsById);
+  if (labels.length <= 2) {
+    return labels.join(", ");
+  }
+  return `${labels.slice(0, 2).join(", ")} +${labels.length - 2} more`;
+}
+
+function getProductTargetLabels(rawProductIds, productOptionsById) {
   const ids = parseCsvValues(rawProductIds);
   if (ids.length === 0) {
-    return "";
+    return [];
   }
-  const labels = ids.map((id) => {
+  return ids.map((id) => {
     const product = productOptionsById.get(String(id));
     if (!product) {
       return `#${id}`;
     }
     return product.brand ? `${product.brand} ${product.name}` : product.name;
   });
-  if (labels.length <= 2) {
-    return labels.join(", ");
+}
+
+function getPromotionScopeDetails(promo, productOptionsById) {
+  const details = [];
+  if (promo.targetBrands) details.push({ label: "Brands", values: parseCsvValues(promo.targetBrands) });
+  if (promo.targetCategories) details.push({ label: "Categories", values: parseCsvValues(promo.targetCategories) });
+  if (promo.targetProductTypes) details.push({ label: "Product types", values: parseCsvValues(promo.targetProductTypes) });
+  if (promo.targetProductIds) {
+    details.push({ label: "Products", values: getProductTargetLabels(promo.targetProductIds, productOptionsById) });
   }
-  return `${labels.slice(0, 2).join(", ")} +${labels.length - 2} more`;
+  if (details.length === 0) details.push({ label: "Applies to", values: ["All products"] });
+  return details;
 }
 
 function formatAppliesToSummary(promo, productOptionsById) {
@@ -248,6 +255,7 @@ export default function PromotionsSection({ token, isSuperAdmin, brandOptions = 
   const [form, setForm] = useState(DEFAULT_FORM);
   const [editModal, setEditModal] = useState({ isOpen: false, promotionId: null });
   const [editForm, setEditForm] = useState(DEFAULT_FORM);
+  const [scopeDetailsPromotion, setScopeDetailsPromotion] = useState(null);
   const [applyModal, setApplyModal] = useState({ isOpen: false, promotionId: null, startsAt: "", endsAt: "" });
   const [deleteModal, setDeleteModal] = useState(DEFAULT_DELETE_MODAL);
 
@@ -304,7 +312,7 @@ export default function PromotionsSection({ token, isSuperAdmin, brandOptions = 
     setMessage("");
     setSuccessMessage("");
     setEditModal({ isOpen: true, promotionId: promotion.id });
-    setEditForm(buildEditForm(promotion, productOptions));
+    setEditForm(buildEditForm(promotion));
   };
 
   const closeEditPromotion = () => {
@@ -354,7 +362,7 @@ export default function PromotionsSection({ token, isSuperAdmin, brandOptions = 
       return;
     }
     try {
-      const payload = buildPromoPayload(editForm, { preserveSaleCode: true });
+      const payload = buildPromoPayload(editForm, { preserveSaleCode: true, clearUnusedTargets: true });
       if (editForm.promoType === PROMO_TYPES.SALE) {
         payload.code = null;
       }
@@ -552,6 +560,43 @@ export default function PromotionsSection({ token, isSuperAdmin, brandOptions = 
         onConfirm={confirmDeletePromotion}
       />
 
+      {scopeDetailsPromotion ? (
+        <div className="modal-overlay" onClick={() => setScopeDetailsPromotion(null)}>
+          <section
+            className="modal-panel modal-panel-compact promo-modal-panel promo-scope-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="promo-scope-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="breakdown-header reserve-confirm-header">
+              <div>
+                <h2 id="promo-scope-title">Promotion Scope</h2>
+                <p className="field-hint">{scopeDetailsPromotion.name}</p>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                aria-label="Close promotion scope details"
+                onClick={() => setScopeDetailsPromotion(null)}
+              >
+                ✕
+              </button>
+            </div>
+            {scopeDetailsPromotion.lowStockOnly ? <p className="promo-scope-flag">Low-stock products only</p> : null}
+            {getPromotionScopeDetails(scopeDetailsPromotion, productOptionsById).map((detail) => (
+              <section className="promo-scope-detail" key={detail.label}>
+                <h3>{detail.label} ({detail.values.length})</h3>
+                <ul>
+                  {detail.values.map((value) => <li key={`${detail.label}-${value}`}>{value}</li>)}
+                </ul>
+              </section>
+            ))}
+            {scopeDetailsPromotion.buyOneTakeOne ? <p className="promo-scope-flag">Buy 1 Take 1 requirement</p> : null}
+          </section>
+        </div>
+      ) : null}
+
       {successMessage ? <div className="toast-banner" style={{ position: "relative", marginBottom: 12 }}>{successMessage}</div> : null}
       {message ? <p className="message" style={{ marginBottom: 12 }}>{message}</p> : null}
 
@@ -605,7 +650,17 @@ export default function PromotionsSection({ token, isSuperAdmin, brandOptions = 
                       </span>
                     </td>
                     <td>{promo.usedCount}{promo.usageLimit ? ` / ${promo.usageLimit}` : ""}</td>
-                    <td>{formatAppliesToSummary(promo, productOptionsById)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="promo-scope-trigger"
+                        aria-label={`View full scope for ${promo.name}`}
+                        onClick={() => setScopeDetailsPromotion(promo)}
+                      >
+                        <Eye size={14} aria-hidden="true" />
+                        <span>{formatAppliesToSummary(promo, productOptionsById)}</span>
+                      </button>
+                    </td>
                     <td>
                       <div className="actions-inline admin-actions-inline">
                         <button

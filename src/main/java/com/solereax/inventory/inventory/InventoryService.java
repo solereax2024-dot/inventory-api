@@ -1192,6 +1192,8 @@ public class InventoryService {
                         promotion.getName(),
                         promotion.getDiscountType().name(),
                         promotion.getDiscountValue(),
+                        promotion.getMinOrderAmount(),
+                        promotion.getMaxDiscountAmount(),
                         promotion.isBuyOneTakeOne(),
                         promotion.getStartsAt(),
                         promotion.getEndsAt(),

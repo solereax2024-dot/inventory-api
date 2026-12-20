@@ -25,7 +25,6 @@ function emptyTargetFields(targetMode) {
     targetBrands: "",
     targetCategories: "",
     targetProductTypes: "",
-    targetProductBrand: "",
     targetProductIds: ""
   };
 }
@@ -71,18 +70,11 @@ export default function PromotionForm({ form, setForm, onGenerateCode, brandOpti
   const isProductTypeTarget = targetMode === TARGET_MODES.PRODUCT_TYPES;
   const isSpecificProductTarget = targetMode === TARGET_MODES.SPECIFIC_PRODUCTS;
   const selectedProductIds = parseCsvValues(form.targetProductIds);
-  const selectedProductIdSet = new Set(selectedProductIds);
-  const selectedProductBrands = parseCsvValues(form.targetProductBrand);
-  const selectedProductBrandSet = new Set(selectedProductBrands);
   const visibleProductOptionsMap = new Map();
 
   (productOptions || []).forEach((product) => {
     const productId = String(product?.id || "").trim();
-    const productBrand = String(product?.brand || "").trim();
     if (!productId) {
-      return;
-    }
-    if (selectedProductBrands.length > 0 && !selectedProductBrandSet.has(productBrand) && !selectedProductIdSet.has(productId)) {
       return;
     }
     visibleProductOptionsMap.set(productId, product);
@@ -266,14 +258,6 @@ export default function PromotionForm({ form, setForm, onGenerateCode, brandOpti
       }) : null}
       {isSpecificProductTarget ? (
         <>
-          {renderMultiSelect({
-            label: "Filter by Brands (optional)",
-            field: "targetProductBrand",
-            options: brandOptions,
-            value: form.targetProductBrand,
-            setForm,
-            hint: "Choose one or more brands to filter the product list. Leave blank to see all brands."
-          })}
           <div>
             <label className="field-label">Product Name</label>
             <select

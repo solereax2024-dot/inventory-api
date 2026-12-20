@@ -161,14 +161,29 @@ export default function ProductCard({
   const compactSaleCampaignLabel = toCompactSaleCampaignLabel(saleCampaignName);
   const isUpcomingSale = showSaleBadge && Boolean(primarySalePromotion) && !primarySalePromotion.activeNow;
   const upcomingCountdown = useCountdown(primarySalePromotion?.startsAt, isUpcomingSale);
-  const canPreviewSalePrice = showSaleBadge && Boolean(primarySalePromotion) && !primarySalePromotion.buyOneTakeOne && primarySalePromotion.activeNow;
+  const lowestProductPrice = Number(colorwayDetails?.minPrice ?? colorwayDetails?.price);
+  const saleMinimumOrderAmount = Number(primarySalePromotion?.minOrderAmount);
+  const meetsSaleMinimumOrder = primarySalePromotion?.minOrderAmount == null
+    || (Number.isFinite(lowestProductPrice) && Number.isFinite(saleMinimumOrderAmount) && lowestProductPrice >= saleMinimumOrderAmount);
+  const hasPositiveSaleDiscount = Number(primarySalePromotion?.discountValue) > 0
+    && (primarySalePromotion?.maxDiscountAmount == null || Number(primarySalePromotion.maxDiscountAmount) > 0);
+  const canPreviewSalePrice = showSaleBadge
+    && Boolean(primarySalePromotion)
+    && !primarySalePromotion.buyOneTakeOne
+    && primarySalePromotion.activeNow
+    && hasPositiveSaleDiscount
+    && meetsSaleMinimumOrder;
   const salePriceLabel = canPreviewSalePrice
     ? formatPriceDisplay(
       applyPromotionPreviewPrice(colorwayDetails?.minPrice ?? colorwayDetails?.price, primarySalePromotion),
-      applyPromotionPreviewPrice(colorwayDetails?.maxPrice ?? colorwayDetails?.price, primarySalePromotion)
+      applyPromotionPreviewPrice(colorwayDetails?.maxPrice ?? colorwayDetails?.price, primarySalePromotion),
+      { allowZero: true }
     )
     : "";
-  const upcomingSalePriceLabel = isUpcomingSale && !primarySalePromotion?.buyOneTakeOne
+  const upcomingSalePriceLabel = isUpcomingSale
+    && !primarySalePromotion?.buyOneTakeOne
+    && hasPositiveSaleDiscount
+    && meetsSaleMinimumOrder
     ? formatMaskedPriceDisplay(
       applyPromotionPreviewPrice(colorwayDetails?.minPrice ?? colorwayDetails?.price, primarySalePromotion),
       applyPromotionPreviewPrice(colorwayDetails?.maxPrice ?? colorwayDetails?.price, primarySalePromotion)

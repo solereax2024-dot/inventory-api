@@ -318,6 +318,14 @@ export default function ReservePage() {
     const parsed = Number(effectivePromotion.discountAmount);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
   }, [appliedPromotion, autoSalePromotion]);
+  const promoQuantity = Math.max(1, Number(reserve.quantity) || 1);
+  const hasDiscountedReservationPrice = Boolean(
+    (appliedPromotion || autoSalePromotion?.valid)
+    && promoAppliedDiscount > 0
+    && selectedSizePrice !== null
+    && estimatedReservationValue !== null
+  );
+  const discountedUnitPrice = hasDiscountedReservationPrice ? promoAppliedTotal / promoQuantity : null;
   const hasAutoSaleApplied = !appliedPromotion && Boolean(autoSalePromotion?.valid);
   const primarySalePromotion = Array.isArray(product?.salePromotions) && product.salePromotions.length > 0
     ? product.salePromotions[0]
@@ -333,6 +341,24 @@ export default function ReservePage() {
     ? formatMaskedPriceDisplay(
       applyPromotionPreviewPrice(selectedColorwayDetails?.minPrice ?? selectedColorwayDetails?.price, primarySalePromotion),
       applyPromotionPreviewPrice(selectedColorwayDetails?.maxPrice ?? selectedColorwayDetails?.price, primarySalePromotion)
+    )
+    : "";
+  const minimumPreviewPrice = Number(selectedColorwayDetails?.minPrice ?? selectedColorwayDetails?.price);
+  const saleMinimumOrderAmount = Number(primarySalePromotion?.minOrderAmount);
+  const canEstimateActiveSale = Boolean(
+    primarySalePromotion?.activeNow
+    && !primarySalePromotion.buyOneTakeOne
+    && Number(primarySalePromotion.discountValue) > 0
+    && (primarySalePromotion.maxDiscountAmount == null || Number(primarySalePromotion.maxDiscountAmount) > 0)
+    && Number.isFinite(minimumPreviewPrice)
+    && (primarySalePromotion.minOrderAmount == null
+      || (Number.isFinite(saleMinimumOrderAmount) && minimumPreviewPrice >= saleMinimumOrderAmount))
+  );
+  const activeSaleEstimatePriceLabel = canEstimateActiveSale
+    ? formatPriceDisplay(
+      applyPromotionPreviewPrice(selectedColorwayDetails?.minPrice ?? selectedColorwayDetails?.price, primarySalePromotion),
+      applyPromotionPreviewPrice(selectedColorwayDetails?.maxPrice ?? selectedColorwayDetails?.price, primarySalePromotion),
+      { allowZero: true }
     )
     : "";
   const pendingSalePreviewLabel = primarySalePromotion
@@ -1176,8 +1202,33 @@ export default function ReservePage() {
               {selectedProductDescription ? (
                 <p className="reserve-product-desc">{selectedProductDescription}</p>
               ) : null}
-              {selectedColorwayPriceLabel ? (
+              {selectedColorwayPriceLabel && !hasDiscountedReservationPrice && !activeSaleEstimatePriceLabel ? (
                 <div className="reserve-product-price-display">{selectedColorwayPriceLabel}</div>
+              ) : null}
+              {activeSaleEstimatePriceLabel && !hasDiscountedReservationPrice ? (
+                <div className="reserve-product-sale-price reserve-product-sale-price-estimate">
+                  <span className="reserve-product-sale-price-label">Estimated sale price · select size and quantity for exact price</span>
+                  <div className="reserve-product-sale-price-values">
+                    <s>{selectedColorwayPriceRange}</s>
+                    <strong>{activeSaleEstimatePriceLabel}</strong>
+                  </div>
+                </div>
+              ) : null}
+              {hasDiscountedReservationPrice ? (
+                <div className="reserve-product-sale-price" aria-live="polite">
+                  <span className="reserve-product-sale-price-label">
+                    {promoQuantity > 1 ? "Effective price per item" : (hasAutoSaleApplied ? "Sale price" : "Promo price")}
+                  </span>
+                  <div className="reserve-product-sale-price-values">
+                    <s>{selectedSizePriceLabel}</s>
+                    <strong>{PHP_CURRENCY.format(discountedUnitPrice)}</strong>
+                  </div>
+                  {promoQuantity > 1 ? (
+                    <small>
+                      {promoQuantity} items: <s>{PHP_CURRENCY.format(estimatedReservationValue)}</s> {PHP_CURRENCY.format(promoAppliedTotal)} total
+                    </small>
+                  ) : null}
+                </div>
               ) : null}
               {teaserSalePriceLabel ? (
                 <div className="reserve-upcoming-sale-price-row">

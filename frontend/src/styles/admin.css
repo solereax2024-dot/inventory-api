@@ -1663,6 +1663,70 @@
 .promotions-table th:nth-child(9),
 .promotions-table td:nth-child(9) { min-width: 290px; width: 16%; }
 
+.promo-scope-trigger {
+   display: inline-flex;
+   align-items: flex-start;
+   gap: 6px;
+   width: 100%;
+   padding: 0;
+   border: 0;
+   background: transparent;
+   color: var(--primary, #2563eb);
+   font: inherit;
+   text-align: left;
+   cursor: pointer;
+}
+
+.promo-scope-trigger:hover span,
+.promo-scope-trigger:focus-visible span {
+   text-decoration: underline;
+}
+
+.promo-scope-trigger svg {
+   flex: 0 0 auto;
+   margin-top: 3px;
+}
+
+.promo-scope-modal {
+   width: min(560px, 100%);
+}
+
+.promo-scope-modal .breakdown-header {
+   align-items: flex-start;
+}
+
+.promo-scope-detail {
+   padding: 10px 0;
+   border-bottom: 1px solid #e2e8f0;
+}
+
+.promo-scope-detail h3 {
+   margin: 0 0 6px;
+   font-size: 14px;
+}
+
+.promo-scope-detail ul {
+   max-height: 220px;
+   margin: 0;
+   padding-left: 20px;
+   overflow-y: auto;
+}
+
+.promo-scope-detail li {
+   padding: 3px 0;
+   overflow-wrap: anywhere;
+}
+
+.promo-scope-flag {
+   margin: 0;
+   padding: 8px 10px;
+   border-radius: 8px;
+   background: #eff6ff;
+   color: #1d4ed8;
+   font-size: 13px;
+   font-weight: 600;
+}
+
 .reservation-status-select {
    margin-top: 0;
    width: 140px;

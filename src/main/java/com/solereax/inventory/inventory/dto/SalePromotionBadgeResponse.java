@@ -9,6 +9,8 @@ public record SalePromotionBadgeResponse(
         String name,
         String discountType,
         BigDecimal discountValue,
+        BigDecimal minOrderAmount,
+        BigDecimal maxDiscountAmount,
         boolean buyOneTakeOne,
         Instant startsAt,
         Instant endsAt,

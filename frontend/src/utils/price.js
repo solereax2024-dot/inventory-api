@@ -17,11 +17,11 @@ export function toCustomerPriceFromSupplier(supplierPrice, markup = CUSTOMER_MAR
 }
 
 export function formatPriceDisplay(minPrice, maxPrice, options = {}) {
-  const { minimumOnly = false } = options || {};
+  const { minimumOnly = false, allowZero = false } = options || {};
   const min = Number(minPrice);
   const max = Number(maxPrice);
-  const hasMin = Number.isFinite(min) && min > 0;
-  const hasMax = Number.isFinite(max) && max > 0;
+  const hasMin = minPrice != null && minPrice !== "" && Number.isFinite(min) && (allowZero ? min >= 0 : min > 0);
+  const hasMax = maxPrice != null && maxPrice !== "" && Number.isFinite(max) && (allowZero ? max >= 0 : max > 0);
 
   if (!hasMin && !hasMax) {
     return "";
@@ -49,10 +49,15 @@ export function applyPromotionPreviewPrice(rawPrice, promotion) {
   if (!Number.isFinite(discountValue) || discountValue <= 0) {
     return price;
   }
-  if (promotion.discountType === "PERCENT") {
-    return Math.max(0, Number((price * (1 - (discountValue / 100))).toFixed(2)));
+  let discountAmount = promotion.discountType === "PERCENT"
+    ? price * (discountValue / 100)
+    : discountValue;
+  const maxDiscountAmount = Number(promotion.maxDiscountAmount);
+  if (promotion.maxDiscountAmount !== null && promotion.maxDiscountAmount !== undefined && Number.isFinite(maxDiscountAmount)) {
+    discountAmount = Math.min(discountAmount, maxDiscountAmount);
   }
-  return Math.max(0, Number((price - discountValue).toFixed(2)));
+  discountAmount = Math.min(discountAmount, price);
+  return Math.max(0, Number((price - discountAmount).toFixed(2)));
 }
 
 export function formatMaskedPriceValue(rawPrice) {
