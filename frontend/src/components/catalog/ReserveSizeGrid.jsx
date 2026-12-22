@@ -10,14 +10,11 @@ export default function ReserveSizeGrid({ section, selectedSize, activeSizeGroup
               key={`${section.key}-${row.baseSize}`}
               type="button"
               className={`size-btn ${isActive ? "active" : ""}`}
+              aria-label={`US ${row.displaySize}`}
               aria-pressed={isActive}
               onClick={() => onSelect(row.baseSize, section.key)}
             >
-              <span className="size-label">US {row.displaySize}</span>
-              <span className="size-stock">
-                {row.total > 0 ? `${row.total} available` : "Pre-order"}
-                {Number(row.soldRecently || 0) > 0 ? ` - ${row.soldRecently} sold recently` : ""}
-              </span>
+              <span className="size-label">{row.displaySize}</span>
             </button>
           );
         })}

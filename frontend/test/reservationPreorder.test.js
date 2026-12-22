@@ -14,10 +14,11 @@ const server = await createServer({
 after(() => server.close());
 
 const { default: ReserveSizeGrid } = await server.ssrLoadModule("/src/components/catalog/ReserveSizeGrid.jsx");
+const { default: ReserveSizeAvailabilityModal } = await server.ssrLoadModule("/src/components/modals/customer/ReserveSizeAvailabilityModal.jsx");
 const { default: ReserveConfirmModal } = await server.ssrLoadModule("/src/components/modals/customer/ReserveConfirmModal.jsx");
 const { buildSizeStateRows } = await server.ssrLoadModule("/src/utils/stock.js");
 
-test("pre-order sizes are selectable and show their selected state", () => {
+test("all sizes are selectable and the grid displays only size numbers", () => {
   const section = { key: "MEN", label: "Men's US", rows: [
     { baseSize: "8", displaySize: "8", total: 0 },
     { baseSize: "9", displaySize: "9", total: 2, soldRecently: 1 }
@@ -31,10 +32,29 @@ test("pre-order sizes are selectable and show their selected state", () => {
   assert.doesNotMatch(buttons[0].props.className, /unavailable/);
   buttons[0].props.onClick();
   assert.deepEqual(selected, ["8", "MEN"]);
+  buttons[1].props.onClick();
+  assert.deepEqual(selected, ["9", "MEN"]);
   const html = renderToStaticMarkup(React.createElement(ReserveSizeGrid, props));
-  assert.match(html, /Pre-order/);
-  assert.match(html, /2 available - 1 sold recently/);
-  assert.doesNotMatch(html, /Out of stock|disabled/);
+  assert.doesNotMatch(html, /Pre-order|available|sold recently|Out of stock|disabled/i);
+  assert.match(html, /aria-label="US 8"/);
+  assert.match(html, /aria-label="US 9"/);
+});
+
+test("availability dialog clearly distinguishes in-stock and pre-order choices", () => {
+  const props = { sizeLabel: "US 8", onConfirm() {}, onCancel() {} };
+  const available = renderToStaticMarkup(React.createElement(ReserveSizeAvailabilityModal, { ...props, available: true }));
+  assert.match(available, /Great news!/);
+  assert.match(available, /US 8/);
+  assert.match(available, /ready to reserve/);
+  assert.match(available, /Continue/);
+  assert.doesNotMatch(available, /2 weeks/);
+
+  const preorder = renderToStaticMarkup(React.createElement(ReserveSizeAvailabilityModal, { ...props, available: false }));
+  assert.match(preorder, /currently out of stock/);
+  assert.match(preorder, /2 weeks/);
+  assert.match(preorder, /subject to supplier availability/);
+  assert.match(preorder, /Yes, pre-order/);
+  assert.match(preorder, /Choose another size/);
 });
 
 test("a missing pre-order stock price remains unknown instead of becoming zero", () => {

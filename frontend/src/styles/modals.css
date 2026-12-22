@@ -273,6 +273,117 @@ body.theme-dark .reserve-sale-countdown {
   font-size: 9px;
 }
 
+.reserve-size-availability-modal {
+  width: min(420px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 32px 28px 26px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  color: #0f172a;
+  text-align: center;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.3);
+}
+
+.reserve-size-availability-modal::backdrop {
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.reserve-size-availability-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #475569;
+  cursor: pointer;
+}
+
+.reserve-size-availability-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+}
+
+.reserve-size-availability-icon.is-available {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.reserve-size-availability-icon.is-preorder {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.reserve-size-availability-modal h2 {
+  margin: 0 0 10px;
+  font-size: 22px;
+}
+
+.reserve-size-availability-modal p {
+  margin: 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.reserve-size-availability-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.reserve-size-availability-actions button {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reserve-size-availability-secondary {
+  border: 1px solid #cbd5e1;
+  background: transparent;
+  color: inherit;
+}
+
+.reserve-size-availability-primary {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--on-primary-text);
+}
+
+body.theme-dark .reserve-size-availability-modal {
+  background: #1e293b;
+  color: #f8fafc;
+}
+
+body.theme-dark .reserve-size-availability-modal p {
+  color: #cbd5e1;
+}
+
+body.theme-dark .reserve-size-availability-close {
+  background: #334155;
+  color: #f8fafc;
+}
+
+@media (max-width: 380px) {
+  .reserve-size-availability-actions {
+    flex-direction: column-reverse;
+  }
+}
+
 .size-label-row {
   display: flex;
   align-items: center;

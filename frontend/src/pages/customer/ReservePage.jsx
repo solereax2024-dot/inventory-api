@@ -15,6 +15,7 @@ import { stripColorwayFromDescription } from "../../utils/productDescription";
 import { getProductColorways } from "../../utils/productFormHelpers";
 import { ProductCard } from "../../components/catalog";
 import ReserveSizeGrid from "../../components/catalog/ReserveSizeGrid";
+import ReserveSizeAvailabilityModal from "../../components/modals/customer/ReserveSizeAvailabilityModal";
 import {
   ReserveConfirmModal,
   ReserveSizeGuideModal,
@@ -63,6 +64,7 @@ export default function ReservePage() {
     reset: resetMobileSection
   } = useToggleState("");
   const [entryColorway, setEntryColorway] = useState("");
+  const [pendingSize, setPendingSize] = useState(null);
   const [reserve, setReserve] = useState({
     customerName: "",
     customerContact: "",
@@ -210,6 +212,11 @@ export default function ReservePage() {
     () => sizeSections.find((section) => section.key === activeSizeGroup) || sizeSections[0] || null,
     [sizeSections, activeSizeGroup]
   );
+  const pendingSizeRow = pendingSize?.productId === product?.id
+    && pendingSize?.colorway === reserve.colorway
+    && pendingSize?.sizeGroup === activeSizeGroup
+    ? (activeSizeSection?.rows || []).find((row) => row.baseSize === pendingSize.baseSize)
+    : null;
   const selectedSizeLabel = useMemo(
     () => formatSelectedSizeLabel(reserve.size, activeSizeGroup, selectedDepartment),
     [reserve.size, activeSizeGroup, selectedDepartment]
@@ -476,12 +483,18 @@ export default function ReservePage() {
   }, [product?.id, product?.name, product?.brand, reserve.colorway, promoAppliedTotal]);
 
   const selectReserveSize = (baseSize, sizeGroup) => {
+    setPendingSize({ baseSize, sizeGroup, productId: product.id, colorway: reserve.colorway });
+  };
+
+  const confirmReserveSize = () => {
+    if (!pendingSizeRow) return;
     setReserve((prev) => ({
       ...prev,
-      size: baseSize,
-      sizeGroup
+      size: pendingSize.baseSize,
+      sizeGroup: pendingSize.sizeGroup
     }));
     setHasConfirmedQuantity(false);
+    setPendingSize(null);
   };
   const sizeGuide = useMemo(() => getBrandSizeGuide(product?.brand), [product?.brand]);
   const sizeGuideSection = useMemo(
@@ -655,6 +668,10 @@ export default function ReservePage() {
      setHasConfirmedQuantity(false);
    }, [product?.id, colorways, selectableColorways]);
 
+  useEffect(() => {
+    setPendingSize(null);
+  }, [product?.id, reserve.colorway, activeSizeGroup]);
+
 
   useEffect(() => {
     if (!product?.id) return;
@@ -741,14 +758,13 @@ export default function ReservePage() {
   };
 
   const handleSizeGroupChange = (nextSizeGroup) => {
-    const targetSection = sizeSections.find((section) => section.key === nextSizeGroup);
-    const hasCurrentSize = targetSection?.rows?.some((row) => row.baseSize === reserve.size);
-    const fallbackSize = (targetSection?.rows?.find((row) => row.total > 0) || targetSection?.rows?.[0])?.baseSize || reserve.size;
+    if (nextSizeGroup === activeSizeGroup) return;
     setReserve((prev) => ({
       ...prev,
       sizeGroup: nextSizeGroup,
-      size: hasCurrentSize ? prev.size : fallbackSize
+      size: ""
     }));
+    setHasConfirmedQuantity(false);
   };
 
    const validateReserve = () => {
@@ -1159,10 +1175,12 @@ export default function ReservePage() {
                        type="button"
                        className={`reserve-thumb-btn quick-tooltip ${reserve.colorway === colorway ? "active" : ""}`}
                        onClick={() => {
-                          setReserve((prev) => ({ ...prev, colorway }));
+                          if (reserve.colorway === colorway) return;
+                          setReserve((prev) => ({ ...prev, colorway, size: "" }));
+                          setHasConfirmedQuantity(false);
                          const nextParams = new URLSearchParams(searchParams);
                          nextParams.set("colorway", colorway);
-                         if (reserve.size) nextParams.set("size", reserve.size);
+                          nextParams.delete("size");
                          setSearchParams(nextParams, { replace: true });
                          resetZoom();
                        }}
@@ -1542,6 +1560,15 @@ export default function ReservePage() {
           </section>
         ) : null}
       </section>
+
+      {pendingSizeRow ? (
+        <ReserveSizeAvailabilityModal
+          sizeLabel={formatSelectedSizeLabel(pendingSize.baseSize, pendingSize.sizeGroup, selectedDepartment)}
+          available={pendingSizeRow.total > 0}
+          onConfirm={confirmReserveSize}
+          onCancel={() => setPendingSize(null)}
+        />
+      ) : null}
 
       <ReserveConfirmModal
         isOpen={isConfirmOpen}
