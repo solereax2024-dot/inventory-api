@@ -21,7 +21,6 @@ import {
   ReserveSizeGuideModal,
   ReserveSuccessModal
 } from "../../components/modals/customer";
-import ReserveMessengerModal from "../../components/modals/customer/ReserveMessengerModal";
 import { useCountdown, useModalState, useToggleState } from "../../hooks";
 
 const ZOOM_LEVELS = [1, 2, 3];
@@ -50,11 +49,6 @@ export default function ReservePage() {
     isOpen: isSuccessOpen,
     open: openSuccessModal,
     close: closeSuccessModal
-  } = useModalState(false);
-  const {
-    isOpen: isMessengerOpen,
-    open: openMessengerModal,
-    close: closeMessengerModal
   } = useModalState(false);
   const [hasClickedNotifyFacebook, setHasClickedNotifyFacebook] = useState(false);
   const [messengerMessage, setMessengerMessage] = useState("");
@@ -922,6 +916,8 @@ export default function ReservePage() {
           metaPayload.value = promoAppliedTotal;
        }
        trackMetaEvent("AddToCart", metaPayload);
+        setHasClickedNotifyFacebook(false);
+        setMessengerMessage("");
        openConfirmModal();
      } catch (err) {
        setMessage(err.message);
@@ -932,14 +928,6 @@ export default function ReservePage() {
      }
    };
 
-  const startMessengerReservation = () => {
-    validateReserve();
-    setHasClickedNotifyFacebook(false);
-    setMessengerMessage("");
-    closeConfirmModal();
-    openMessengerModal();
-  };
-
   const reserveNow = async () => {
     if (isSubmitting || !hasClickedNotifyFacebook) return;
 
@@ -949,7 +937,7 @@ export default function ReservePage() {
       const payload = validateReserve();
       const response = await apiRequest("/api/public/orders/reserve", "POST", payload);
       const reservationRef = String(response?.orderCode || response?.reference || response?.id || "").trim();
-      closeMessengerModal();
+      closeConfirmModal();
       openSuccessModal();
       const metaPayload = {
         content_ids: [String(product.id)],
@@ -1000,7 +988,7 @@ export default function ReservePage() {
       await navigator.clipboard.writeText(getOrderDetailsText());
       setMessengerMessage("Details copied. Paste and send them in Messenger.");
     } catch {
-      setMessengerMessage("Could not copy automatically. Select and copy the details below.");
+      setMessengerMessage("Could not copy automatically. Open View / copy message to copy manually.");
     }
   };
 
@@ -1549,9 +1537,26 @@ export default function ReservePage() {
         isOpen={isConfirmOpen}
         isSubmitting={isSubmitting}
         onClose={closeConfirmModal}
-        onSubmit={() => {
-          try { startMessengerReservation(); } catch (err) { setMessage(err.message); }
+        onSubmit={reserveNow}
+        messengerUrl={SOLE_REAX_FACEBOOK_MESSENGER_URL || SOLE_REAX_FACEBOOK_PAGE_URL}
+        messengerDetails={getOrderDetailsText()}
+        messengerMessage={messengerMessage}
+        hasOpenedMessenger={hasClickedNotifyFacebook}
+        onOpenMessenger={(event) => {
+          if (isSubmitting || isApplyingPromo) {
+            event.preventDefault();
+            return;
+          }
+          try {
+            validateReserve();
+            setHasClickedNotifyFacebook(true);
+            copyOrderDetailsToClipboard();
+          } catch (err) {
+            event.preventDefault();
+            setMessengerMessage(err.message);
+          }
         }}
+        onCopyMessengerDetails={copyOrderDetailsToClipboard}
         product={product}
         reserve={reserve}
         isSelectedSizePreOrder={isSelectedSizePreOrder}
@@ -1578,24 +1583,6 @@ export default function ReservePage() {
         promoAppliedTotal={promoAppliedTotal}
       />
 
-      <ReserveMessengerModal
-        isOpen={isMessengerOpen}
-        isSubmitting={isSubmitting}
-        messengerUrl={SOLE_REAX_FACEBOOK_MESSENGER_URL || SOLE_REAX_FACEBOOK_PAGE_URL}
-        details={getOrderDetailsText()}
-        message={messengerMessage}
-        hasOpenedMessenger={hasClickedNotifyFacebook}
-        onOpenMessenger={() => {
-          setHasClickedNotifyFacebook(true);
-          copyOrderDetailsToClipboard();
-        }}
-        onCopy={copyOrderDetailsToClipboard}
-        onConfirm={reserveNow}
-        onEdit={() => {
-          closeMessengerModal();
-          openConfirmModal();
-        }}
-      />
       <ReserveSuccessModal
         isOpen={isSuccessOpen}
         onBackToCollections={() => {

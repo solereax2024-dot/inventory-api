@@ -659,6 +659,42 @@ body.theme-dark .reserve-page-crumb-current {
   padding: 4px 2px;
 }
 
+.reserve-messenger-inline {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.reserve-messenger-status {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.reserve-messenger-details {
+  min-width: 0;
+  font-size: 13px;
+}
+
+.reserve-messenger-details summary,
+.reserve-messenger-link {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reserve-messenger-details textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 10px 0 6px;
+  resize: vertical;
+}
+
+.reserve-messenger-link[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .reserve-success-icon {
   width: 56px;
   height: 56px;
@@ -788,7 +824,52 @@ body.theme-dark .reserve-success-confirm-check {
 
 .reserve-confirm-summary {
   display: grid;
-  gap: 14px;
+  gap: 10px;
+}
+
+.reserve-review-block {
+  display: grid;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.reserve-review-block > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.reserve-review-block span {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.reserve-review-block strong {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.reserve-review-promo summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.reserve-review-promo[open] summary {
+  margin-bottom: 10px;
+}
+
+body.theme-dark .reserve-review-block {
+  border-color: var(--dark-border);
+}
+
+body.theme-dark .reserve-review-block span {
+  color: #94a3b8;
 }
 
 .reserve-confirm-product,
@@ -854,6 +935,17 @@ body.theme-dark .reserve-success-confirm-check {
   width: auto;
   min-width: 150px;
   margin-top: 0;
+}
+
+a.reserve-confirm-submit-btn {
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+}
+
+a.reserve-confirm-submit-btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .reserve-modal-content {

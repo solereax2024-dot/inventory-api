@@ -1,12 +1,19 @@
 import { PHP_CURRENCY } from "../../../utils/price";
 import { getColorwayImageUrl } from "../../../utils/colorway";
 import { formatColorwayLabel } from "../../../utils/format";
+import ReserveMessengerModal from "./ReserveMessengerModal";
 
 export default function ReserveConfirmModal({
   isOpen,
   isSubmitting,
   onClose,
   onSubmit,
+  messengerUrl,
+  messengerDetails,
+  messengerMessage,
+  hasOpenedMessenger,
+  onOpenMessenger,
+  onCopyMessengerDetails,
   product,
   reserve,
   isSelectedSizePreOrder,
@@ -31,9 +38,9 @@ export default function ReserveConfirmModal({
 
   return (
     <div className="modal-overlay" onClick={() => !isSubmitting && onClose()}>
-      <section className="modal-panel reserve-confirm-modal" onClick={(e) => e.stopPropagation()}>
+      <section className="modal-panel reserve-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="reserve-confirm-title" onClick={(e) => e.stopPropagation()}>
         <div className="breakdown-header reserve-confirm-header">
-          <h2>Confirm Reservation</h2>
+          <h2 id="reserve-confirm-title">Review reservation</h2>
           <button
             type="button"
             className="modal-close-btn"
@@ -63,89 +70,48 @@ export default function ReserveConfirmModal({
             </div>
           </div>
 
-          <div className="reserve-confirm-grid">
-            <div className="reserve-confirm-item">
-              <span className="reserve-confirm-label">Colorway</span>
-              <strong>{formatColorwayLabel(reserve.colorway)}</strong>
-            </div>
-            <div className="reserve-confirm-item">
-              <span className="reserve-confirm-label">Size</span>
-              <strong>{selectedSizeLabel || `US ${reserve.size}`}</strong>
-            </div>
-            <div className="reserve-confirm-item">
-              <span className="reserve-confirm-label">Quantity</span>
-              <strong>{reserve.quantity}</strong>
-            </div>
-            {selectedSizePrice !== null ? (
-              <div className="reserve-confirm-item">
-                <span className="reserve-confirm-label">Unit Price</span>
-                <strong>{selectedSizePriceLabel}</strong>
-              </div>
-            ) : null}
-            <div className="reserve-confirm-item">
-              <span className="reserve-confirm-label">Name</span>
-              <strong>{reserve.customerName.trim()}</strong>
-            </div>
-            <div className="reserve-confirm-item">
-              <span className="reserve-confirm-label">Contact</span>
-              <strong>{reserve.customerContact.trim()}</strong>
-            </div>
-            <div className="reserve-confirm-item">
-              <span className="reserve-confirm-label">MOP</span>
-              <strong>
-                {reserve.mop === "OTHER"
-                  ? (reserve.mopOther.trim() || "Other")
-                  : (CUSTOMER_MOP_OPTIONS.find((option) => option.value === reserve.mop)?.label || reserve.mop || "-")}
-              </strong>
-            </div>
-            <div className="reserve-confirm-item reserve-confirm-item-wide">
-              <span className="reserve-confirm-label">Notes</span>
-              <strong>{reserve.notes.trim() || "No notes provided"}</strong>
-            </div>
+          <div className="reserve-review-block" aria-label="Item details">
+            <div><span>Color</span><strong>{formatColorwayLabel(reserve.colorway)}</strong></div>
+            <div><span>Size</span><strong>{selectedSizeLabel || `US ${reserve.size}`}</strong></div>
+            <div><span>Quantity</span><strong>{reserve.quantity}</strong></div>
+            {selectedSizePrice !== null ? <div><span>Unit price</span><strong>{selectedSizePriceLabel}</strong></div> : null}
           </div>
 
-          <div className="reserve-confirm-promo-panel modal-card-soft">
-            <div className="reserve-confirm-promo-head modal-flex-between-gap-12 modal-mb-10">
-              <div className="reserve-confirm-promo-copy">
-                <strong className="reserve-confirm-promo-title">Promo Voucher</strong>
-                <p className="field-hint modal-m-0 reserve-confirm-promo-description">Apply a code from the super admin promotion list to lower the reservation total.</p>
-                {hasAutoSale ? (
-                  <p className="field-hint modal-m-0 reserve-confirm-promo-autosale">
-                    Auto-applied sale: <strong>{autoSalePromotion?.name || "Sale Promo"}</strong>
-                  </p>
-                ) : null}
-              </div>
-              {appliedPromotion ? (
-                <span className="order-status-chip status-paid reserve-confirm-promo-status">Applied</span>
-              ) : hasAutoSale ? (
-                <span className="order-status-chip status-paid reserve-confirm-promo-status">Sale Auto Applied</span>
-              ) : null}
-            </div>
+          <div className="reserve-review-block" aria-label="Customer details">
+            <div><span>Name</span><strong>{reserve.customerName.trim()}</strong></div>
+            <div><span>Contact</span><strong>{reserve.customerContact.trim()}</strong></div>
+            <div><span>Payment method</span><strong>{reserve.mop === "OTHER"
+              ? (reserve.mopOther.trim() || "Other")
+              : (CUSTOMER_MOP_OPTIONS.find((option) => option.value === reserve.mop)?.label || reserve.mop || "-")}</strong></div>
+            {reserve.notes.trim() ? <div><span>Notes</span><strong>{reserve.notes.trim()}</strong></div> : null}
+          </div>
+
+          <details className="reserve-review-promo modal-card-soft">
+            <summary>{appliedPromotion ? `Promo code: ${appliedPromotion.code}` : "Have a promo code?"}</summary>
             <div className="modal-flex-gap-8-wrap">
               <input
                 value={promoCode}
                 onChange={(e) => onPromoCodeChange(e.target.value.toUpperCase())}
                 placeholder="Enter promo code"
+                aria-label="Promo code"
                 maxLength={40}
                 className="modal-input-grow-220 modal-uppercase"
+                disabled={hasOpenedMessenger || isSubmitting}
               />
               <button
                 type="button"
                 className="button-secondary"
                 onClick={onApplyPromo}
-                disabled={isApplyingPromo}
+                disabled={hasOpenedMessenger || isSubmitting || isApplyingPromo}
               >
-                {isApplyingPromo ? "Checking..." : "Apply Voucher"}
+                {isApplyingPromo ? "Checking..." : "Apply"}
               </button>
             </div>
             {promoMessage ? (
-              <p className="field-hint modal-hint-top-8-bottom-0">{promoMessage}</p>
-            ) : hasAutoSale ? (
-              <p className="field-hint modal-hint-top-8-bottom-0">Sale discount is already applied automatically. Voucher is optional if you have one.</p>
-            ) : (
-              <p className="field-hint modal-hint-top-8-bottom-0">You can still confirm with a voucher code typed here — we will validate it on submit if needed.</p>
-            )}
-          </div>
+              <p className="field-hint modal-hint-top-8-bottom-0" role="status">{promoMessage}</p>
+            ) : null}
+            {hasOpenedMessenger ? <p className="field-hint modal-hint-top-8-bottom-0">Edit the reservation to change the promo code.</p> : null}
+          </details>
 
           <div className="reserve-confirm-total-panel modal-card-gradient">
             <div className="modal-grid-gap-8">
@@ -165,14 +131,20 @@ export default function ReserveConfirmModal({
                 </div>
               ) : null}
               <div className="modal-flex-between-gap-12 modal-top-divider-dashed">
-                <span className="field-hint"><strong>Total Due</strong></span>
+                <span className="field-hint"><strong>Estimated total</strong></span>
                 <strong>{promoAppliedTotal === null ? "To be confirmed" : PHP_CURRENCY.format(promoAppliedTotal)}</strong>
               </div>
             </div>
           </div>
-          <p className="field-hint modal-hint-top-10">
-            Next, send these details to Sole Reax on Messenger, then return here to submit your reservation.
-          </p>
+          <ReserveMessengerModal
+            isSubmitting={isSubmitting}
+            messengerUrl={messengerUrl}
+            details={messengerDetails}
+            message={messengerMessage}
+            hasOpenedMessenger={hasOpenedMessenger}
+            onOpenMessenger={onOpenMessenger}
+            onCopy={onCopyMessengerDetails}
+          />
         </div>
 
         <div className="reserve-confirm-actions modal-sticky-footer">
@@ -184,14 +156,17 @@ export default function ReserveConfirmModal({
           >
             Edit Details
           </button>
-          <button
-            type="button"
-            className="btn-primary reserve-confirm-submit-btn"
-            onClick={onSubmit}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? "Submitting..." : "Continue to Messenger"}
-          </button>
+          {hasOpenedMessenger ? (
+            <button type="button" className="btn-primary reserve-confirm-submit-btn" onClick={onSubmit} disabled={isSubmitting}>
+              {isSubmitting ? "Submitting..." : "I sent it — submit reservation"}
+            </button>
+          ) : messengerUrl ? (
+            <a className="btn-primary reserve-confirm-submit-btn" href={messengerUrl} target="_blank" rel="noopener noreferrer" onClick={onOpenMessenger} aria-disabled={isSubmitting || isApplyingPromo}>
+              Send to Messenger
+            </a>
+          ) : (
+            <button type="button" className="btn-primary reserve-confirm-submit-btn" disabled>Messenger unavailable</button>
+          )}
         </div>
       </section>
     </div>
