@@ -312,6 +312,80 @@ class InventoryServiceIntegrationTest {
     }
 
     @Test
+    void colorwayCatalogPaginatesAvailableItemsBeforeSoldOutItems() {
+        Product mixed = catalogProduct("A Mixed", 0);
+        ProductStock white = new ProductStock();
+        white.setProduct(mixed);
+        white.setColorway("WHITE");
+        white.setSizeLabel("9");
+        white.setSizeGroup("STANDARD");
+        white.setQuantity(2);
+        mixed.getStocks().add(white);
+        productRepository.save(mixed);
+        productRepository.save(catalogProduct("B Available", 1));
+        productRepository.save(catalogProduct("C Sold Out", 0));
+
+        PublicCatalogPageResponse first = colorwayCatalog(null, "NAME_ASC", 1, 2);
+        PublicCatalogPageResponse second = colorwayCatalog(null, "NAME_ASC", 2, 2);
+        assertThat(first.totalElements()).isEqualTo(4);
+        assertThat(second.totalElements()).isEqualTo(4);
+        assertThat(first.items()).extracting(item -> item.name(), item -> item.primaryColorway())
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("A Mixed", "WHITE"),
+                        org.assertj.core.groups.Tuple.tuple("B Available", "BLACK")
+                );
+        assertThat(second.items()).extracting(item -> item.name(), item -> item.primaryColorway())
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("A Mixed", "BLACK"),
+                        org.assertj.core.groups.Tuple.tuple("C Sold Out", "BLACK")
+                );
+
+        PublicCatalogPageResponse descending = colorwayCatalog(null, "NAME_DESC", 1, 4);
+        assertThat(descending.items()).extracting(item -> item.name())
+                .containsExactly("B Available", "A Mixed", "C Sold Out", "A Mixed");
+        PublicCatalogPageResponse soldOut = colorwayCatalog("OUT_OF_STOCK", "NAME_ASC", 1, 4);
+        assertThat(soldOut.items()).extracting(item -> item.name()).containsExactly("C Sold Out");
+    }
+
+    @Test
+    void colorwayCatalogOrdersAllCandidatesBeforePaginating() {
+        for (int i = 0; i < 241; i++) {
+            productRepository.save(catalogProduct(String.format("Sold %03d", i), 0));
+        }
+        productRepository.save(catalogProduct("Z Available", 1));
+
+        PublicCatalogPageResponse first = colorwayCatalog(null, "NAME_ASC", 1, 1);
+        PublicCatalogPageResponse last = colorwayCatalog(null, "NAME_ASC", 242, 1);
+        assertThat(first.totalElements()).isEqualTo(242);
+        assertThat(last.totalElements()).isEqualTo(242);
+        assertThat(first.items()).extracting(item -> item.name()).containsExactly("Z Available");
+        assertThat(last.items()).extracting(item -> item.name()).containsExactly("Sold 240");
+    }
+
+    private PublicCatalogPageResponse colorwayCatalog(String stock, String sort, int page, int pageSize) {
+        return inventoryService.listPublicCatalog(
+                null, null, null, null, null, null, stock, false, "COLORWAY", null, sort, page, pageSize
+        );
+    }
+
+    private Product catalogProduct(String name, int quantity) {
+        Product product = new Product();
+        product.setName(name);
+        product.setBrand("Test Brand");
+        product.setMainColor("BLACK");
+        product.setPrice(new BigDecimal("1000.00"));
+        product.setActive(true);
+        ProductStock stock = new ProductStock();
+        stock.setProduct(product);
+        stock.setColorway("BLACK");
+        stock.setSizeLabel("9");
+        stock.setSizeGroup("STANDARD");
+        stock.setQuantity(quantity);
+        product.getStocks().add(stock);
+        return product;
+    }
+
+    @Test
     void listPublicCatalogSaleExcludesSoldOutProductsAndColorways() {
         Product soldOutProduct = new Product();
         soldOutProduct.setName("Sold Out Sale Pair");

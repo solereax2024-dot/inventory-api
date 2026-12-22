@@ -225,46 +225,36 @@ public class InventoryService {
             int page,
             int pageSize
     ) {
-        Pageable allCandidates = PageRequest.of(0, resolveSpecialCatalogCandidateLimit(page, pageSize), resolveCatalogSort(sort));
-        Page<Long> candidateIdPage = findCatalogProductIdPage(
-                brand,
-                department,
-                category,
-                productType,
-                colorway,
-                sizeFilter,
-                stockFilter,
-                searchPattern,
-                sort,
-                allCandidates
-        );
-
-        List<Long> candidateIds = candidateIdPage.getContent();
-        if (candidateIds.isEmpty()) {
-            return new PublicCatalogPageResponse(Collections.emptyList(), 0, page, pageSize);
-        }
-
-        List<Product> orderedProducts = loadProductsPreservingOrder(candidateIds, false);
-
         List<Promotion> visibleSalePromotions = loadVisibleSalePromotions();
-        Map<Long, Long> viewCountByProductId = mapViewCountByProductId(orderedProducts);
-        List<PublicCatalogProductResponse> matchedItems = orderedProducts.stream()
-                .map(product -> toCatalogResponse(
-                        product,
-                        viewCountByProductId.getOrDefault(product.getId(), 0L),
-                        visibleSalePromotions
-                ))
-                .filter(item -> !saleOnly || (item.salePromotions() != null && !item.salePromotions().isEmpty()))
-                .filter(item -> !saleOnly || item.hasStock())
-                .toList();
-
-        List<PublicCatalogProductResponse> colorwayItems = expandCatalogItemsToColorwayEntries(matchedItems, colorway);
-        if (saleOnly) {
-            colorwayItems = colorwayItems.stream()
-                    .filter(PublicCatalogProductResponse::hasStock)
+        List<PublicCatalogProductResponse> colorwayItems = new ArrayList<>();
+        int candidatePage = 0;
+        Page<Long> candidateIdPage;
+        do {
+            Pageable candidates = PageRequest.of(candidatePage++, MAX_SPECIAL_CATALOG_CANDIDATES, resolveCatalogSort(sort));
+            candidateIdPage = findCatalogProductIdPage(
+                    brand, department, category, productType, colorway, sizeFilter,
+                    stockFilter, searchPattern, sort, candidates
+            );
+            List<Product> orderedProducts = loadProductsPreservingOrder(candidateIdPage.getContent(), false);
+            Map<Long, Long> viewCountByProductId = mapViewCountByProductId(orderedProducts);
+            List<PublicCatalogProductResponse> matchedItems = orderedProducts.stream()
+                    .map(product -> toCatalogResponse(
+                            product,
+                            viewCountByProductId.getOrDefault(product.getId(), 0L),
+                            visibleSalePromotions
+                    ))
+                    .filter(item -> !saleOnly || (item.salePromotions() != null && !item.salePromotions().isEmpty()))
+                    .filter(item -> !saleOnly || item.hasStock())
                     .toList();
-        }
-        int fromIndex = Math.min((page - 1) * pageSize, colorwayItems.size());
+
+            expandCatalogItemsToColorwayEntries(matchedItems, colorway).stream()
+                    .filter(item -> !saleOnly || item.hasStock())
+                    .forEach(colorwayItems::add);
+        } while (candidateIdPage.hasNext());
+
+        // List.sort is stable, so the requested sort remains intact within each stock group.
+        colorwayItems.sort(Comparator.comparing(PublicCatalogProductResponse::hasStock).reversed());
+        int fromIndex = (int) Math.min((long) (page - 1) * pageSize, colorwayItems.size());
         int toIndex = Math.min(fromIndex + pageSize, colorwayItems.size());
         List<PublicCatalogProductResponse> pageItems = colorwayItems.subList(fromIndex, toIndex);
 

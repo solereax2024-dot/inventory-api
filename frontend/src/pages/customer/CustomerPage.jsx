@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { US_SIZES, CATALOG_PAGE_SIZE } from "../../constants";
 import { apiRequest } from "../../utils/api";
 import { formatEnumLabel } from "../../utils/format";
-import { getColorwayImageUrl, normalizeColorwayValue } from "../../utils/colorway";
+import { normalizeColorwayValue } from "../../utils/colorway";
+import { toAvailablePopularProduct } from "../../utils/popularProducts";
 import { getOrCreateViewSessionId, shouldTrackViewForScope } from "../../utils/tracking";
 import { trackMetaEvent } from "../../utils/tracking";
 import { SlidersHorizontal } from "lucide-react";
@@ -280,15 +281,8 @@ export default function CustomerPage({ searchText, setSearchText, onCatalogNavCh
         const result = [];
         for (const topItem of prioritizedTopItems) {
           const match = productsById.get(topItem.productId);
-          const resolvedColorway = topItem.hasColorwayKey ? topItem.colorwayKey : "DEFAULT";
-          if (match && getColorwayImageUrl(match, resolvedColorway)) {
-            result.push({
-              ...match,
-              _popularColorway: normalizeColorwayValue(resolvedColorway),
-              _popularUsesExactColorway: topItem.hasColorwayKey,
-              _popularUniqueViews: topItem.uniqueViews
-            });
-          }
+          const availableProduct = toAvailablePopularProduct(match, topItem);
+          if (availableProduct) result.push(availableProduct);
         }
         setPopularProducts(result);
       })

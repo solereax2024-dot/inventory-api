@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ProductCard } from "../../components/catalog";
 import { apiRequest } from "../../utils/api";
-import { getColorwayImageUrl, normalizeColorwayValue } from "../../utils/colorway";
+import { normalizeColorwayValue } from "../../utils/colorway";
+import { toAvailablePopularProduct } from "../../utils/popularProducts";
 import { trackMetaEvent } from "../../utils/tracking";
 import "../../styles/featured-page.css";
 
@@ -120,15 +121,8 @@ export default function FeaturedPage({ onCatalogNavChange = () => {} }) {
         const result = [];
         for (const topItem of prioritizedTopItems) {
           const match = productsById.get(topItem.productId);
-          const resolvedColorway = topItem.hasColorwayKey ? topItem.colorwayKey : "DEFAULT";
-          if (match && getColorwayImageUrl(match, resolvedColorway)) {
-            result.push({
-              ...match,
-              _popularColorway: normalizeColorwayValue(resolvedColorway),
-              _popularUsesExactColorway: topItem.hasColorwayKey,
-              _popularUniqueViews: topItem.uniqueViews
-            });
-          }
+          const availableProduct = toAvailablePopularProduct(match, topItem);
+          if (availableProduct) result.push(availableProduct);
         }
         setPopularProducts(result);
       })
@@ -345,7 +339,7 @@ export default function FeaturedPage({ onCatalogNavChange = () => {} }) {
       ) : null}
 
       {!isLoading && popularProducts.length === 0 ? (
-        <p className="field-hint">No featured products yet. Views will appear here once customers browse products.</p>
+        <p className="field-hint">No available featured products yet.</p>
       ) : null}
 
       {message ? <div className="toast-banner">{message}</div> : null}

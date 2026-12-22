@@ -72,7 +72,7 @@ export function buildSizeStateRows(product, selectedColorway, requestedSizeGroup
     const soldRecently = Number(stock.soldRecently || 0);
     quantityBySize.set(key, Number(quantityBySize.get(key) || 0) + Number(stock.quantity || 0));
     soldRecentlyBySize.set(key, Number(soldRecentlyBySize.get(key) || 0) + (Number.isFinite(soldRecently) ? soldRecently : 0));
-    const parsedPrice = Number(stock.price);
+    const parsedPrice = stock.price == null || stock.price === "" ? NaN : Number(stock.price);
     const parsedMarkup = Number(stock.markup);
     if (!priceBySize.has(key) && Number.isFinite(parsedPrice) && parsedPrice >= 0) {
       priceBySize.set(key, parsedPrice);

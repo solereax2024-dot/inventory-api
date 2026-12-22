@@ -14,6 +14,7 @@ import { trackMetaEvent } from "../../utils/tracking";
 import { stripColorwayFromDescription } from "../../utils/productDescription";
 import { getProductColorways } from "../../utils/productFormHelpers";
 import { ProductCard } from "../../components/catalog";
+import ReserveSizeGrid from "../../components/catalog/ReserveSizeGrid";
 import {
   ReserveConfirmModal,
   ReserveSizeGuideModal,
@@ -215,6 +216,7 @@ export default function ReservePage() {
   );
   const selectedSizePrice = useMemo(() => {
     const selectedRow = (activeSizeSection?.rows || []).find((row) => row.baseSize === reserve.size);
+    if (selectedRow?.price == null) return null;
     const parsed = Number(selectedRow?.price);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
   }, [activeSizeSection, reserve.size]);
@@ -1310,29 +1312,12 @@ export default function ReservePage() {
                 </div>
               ) : null}
               {activeSizeSection ? (
-                <div className="size-section-card">
-                  <p className="size-section-heading">{activeSizeSection.label}</p>
-                  <div className="size-grid">
-                    {activeSizeSection.rows.map((row) => {
-                      const available = row.total > 0;
-                      const isActive = reserve.size === row.baseSize && activeSizeGroup === activeSizeSection.key;
-                      return (
-                        <button
-                          key={`${activeSizeSection.key}-${row.baseSize}`}
-                          type="button"
-                          className={`size-btn ${isActive ? "active" : ""} ${!available ? "unavailable" : ""}`}
-                          onClick={() => selectReserveSize(row.baseSize, activeSizeSection.key)}
-                        >
-                          <span className="size-label">US {row.displaySize}</span>
-                          <span className="size-stock">
-                            {row.total > 0 ? `${row.total} available` : "Out of stock"}
-                            {Number(row.soldRecently || 0) > 0 ? ` - ${row.soldRecently} sold recently` : ""}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <ReserveSizeGrid
+                  section={activeSizeSection}
+                  selectedSize={reserve.size}
+                  activeSizeGroup={activeSizeGroup}
+                  onSelect={selectReserveSize}
+                />
               ) : null}
               <small className="field-hint">
                 {isUnisexDepartment(selectedDepartment) ? "Unisex — shows both Men's & Women's sizing." : selectedDepartment === "WOMEN" ? "Women's sizing." : "Men's sizing."}

@@ -151,7 +151,7 @@ export default function ReserveConfirmModal({
             <div className="modal-grid-gap-8">
               <div className="modal-flex-between-gap-12">
                 <span className="field-hint">Subtotal</span>
-                <strong>{PHP_CURRENCY.format(estimatedReservationValue)}</strong>
+                <strong>{estimatedReservationValue === null ? "To be confirmed" : PHP_CURRENCY.format(estimatedReservationValue)}</strong>
               </div>
               {appliedPromotion ? (
                 <div className="modal-flex-between-gap-12">
@@ -166,7 +166,7 @@ export default function ReserveConfirmModal({
               ) : null}
               <div className="modal-flex-between-gap-12 modal-top-divider-dashed">
                 <span className="field-hint"><strong>Total Due</strong></span>
-                <strong>{PHP_CURRENCY.format(promoAppliedTotal)}</strong>
+                <strong>{promoAppliedTotal === null ? "To be confirmed" : PHP_CURRENCY.format(promoAppliedTotal)}</strong>
               </div>
             </div>
           </div>
