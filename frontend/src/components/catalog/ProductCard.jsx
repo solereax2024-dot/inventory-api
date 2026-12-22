@@ -230,7 +230,7 @@ export default function ProductCard({
           {uniqueViewCount.toLocaleString()}
         </small>
         {isSelectedColorwayOutOfStock ? (
-          <span className="product-sold-out-badge">Sold Out</span>
+          <span className="product-sold-out-badge">Pre-order</span>
         ) : null}
         {showSaleBadge && primarySalePromotion ? (
           <span className="product-sale-badge">

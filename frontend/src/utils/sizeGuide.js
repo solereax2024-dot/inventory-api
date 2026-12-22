@@ -618,7 +618,7 @@ function normalizeBrandKey(brand = "") {
 
 function normalizeUsSizeToken(value = "") {
   const token = String(value).trim().toUpperCase();
-  if (!token) return "";
+  if (!token || ["-", "--", "N/A", "NA", "N.A."].includes(token)) return "";
   if (token.includes("H")) {
     return token.replace(/H/g, ".5");
   }

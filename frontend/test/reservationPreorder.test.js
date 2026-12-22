@@ -16,6 +16,7 @@ after(() => server.close());
 const { default: ReserveSizeGrid } = await server.ssrLoadModule("/src/components/catalog/ReserveSizeGrid.jsx");
 const { default: ReserveSizeAvailabilityModal } = await server.ssrLoadModule("/src/components/modals/customer/ReserveSizeAvailabilityModal.jsx");
 const { default: ReserveConfirmModal } = await server.ssrLoadModule("/src/components/modals/customer/ReserveConfirmModal.jsx");
+const { default: ProductCard } = await server.ssrLoadModule("/src/components/catalog/ProductCard.jsx");
 const { buildSizeStateRows } = await server.ssrLoadModule("/src/utils/stock.js");
 
 test("all sizes are selectable and the grid displays only size numbers", () => {
@@ -55,6 +56,21 @@ test("availability dialog clearly distinguishes in-stock and pre-order choices",
   assert.match(preorder, /subject to supplier availability/);
   assert.match(preorder, /Yes, pre-order/);
   assert.match(preorder, /Choose another size/);
+});
+
+test("out-of-stock catalog cards show a pre-order badge", () => {
+  const html = renderToStaticMarkup(React.createElement(ProductCard, {
+    product: {
+      id: 1,
+      name: "Test Shoe",
+      mainColor: "BLACK",
+      colorways: ["BLACK"],
+      colorwayDetails: { BLACK: { hasStock: false } }
+    },
+    onReserveClick() {}
+  }));
+  assert.match(html, /product-sold-out-badge">Pre-order</);
+  assert.doesNotMatch(html, />Sold Out</);
 });
 
 test("a missing pre-order stock price remains unknown instead of becoming zero", () => {
