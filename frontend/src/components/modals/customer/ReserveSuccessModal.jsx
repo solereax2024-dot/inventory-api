@@ -1,6 +1,5 @@
 export default function ReserveSuccessModal({
   isOpen,
-  onNotifyFacebook,
   onBackToCollections
 }) {
   if (!isOpen) return null;
@@ -12,15 +11,15 @@ export default function ReserveSuccessModal({
           <div className="reserve-success-icon" aria-hidden="true">✓</div>
           <h2>Reservation received</h2>
           <p className="reserve-success-required-chip" role="status" aria-live="polite">
-            For faster transaction, notify our Facebook page about your order.
+            Your reservation has been submitted. Please wait for the page to respond on Messenger.
           </p>
           <div className="reserve-success-primary-stack">
             <button
               type="button"
-              className="btn-primary reserve-success-primary-btn reserve-success-facebook-btn"
-              onClick={onNotifyFacebook}
+              className="btn-primary reserve-success-primary-btn"
+              onClick={onBackToCollections}
             >
-              Notify Facebook Page
+              Back to collections
             </button>
           </div>
         </div>

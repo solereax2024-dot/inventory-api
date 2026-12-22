@@ -21,6 +21,7 @@ import {
   ReserveSizeGuideModal,
   ReserveSuccessModal
 } from "../../components/modals/customer";
+import ReserveMessengerModal from "../../components/modals/customer/ReserveMessengerModal";
 import { useCountdown, useModalState, useToggleState } from "../../hooks";
 
 const ZOOM_LEVELS = [1, 2, 3];
@@ -50,7 +51,13 @@ export default function ReservePage() {
     open: openSuccessModal,
     close: closeSuccessModal
   } = useModalState(false);
+  const {
+    isOpen: isMessengerOpen,
+    open: openMessengerModal,
+    close: closeMessengerModal
+  } = useModalState(false);
   const [hasClickedNotifyFacebook, setHasClickedNotifyFacebook] = useState(false);
+  const [messengerMessage, setMessengerMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const {
     isOpen: isSizeGuideOpen,
@@ -720,16 +727,6 @@ export default function ReservePage() {
   }, [message]);
 
   useEffect(() => {
-    if (!isSuccessOpen || hasClickedNotifyFacebook) {
-      return undefined;
-    }
-    const reminderTimer = window.setTimeout(() => {
-      setMessage("Tip: Notify the Facebook page now so your order can be processed faster.");
-    }, 6000);
-    return () => window.clearTimeout(reminderTimer);
-  }, [isSuccessOpen, hasClickedNotifyFacebook]);
-
-  useEffect(() => {
     closeSizeGuideModal();
   }, [product?.id, product?.brand, closeSizeGuideModal]);
 
@@ -935,17 +932,25 @@ export default function ReservePage() {
      }
    };
 
+  const startMessengerReservation = () => {
+    validateReserve();
+    setHasClickedNotifyFacebook(false);
+    setMessengerMessage("");
+    closeConfirmModal();
+    openMessengerModal();
+  };
+
   const reserveNow = async () => {
-    const payload = validateReserve();
+    if (isSubmitting || !hasClickedNotifyFacebook) return;
 
     setIsSubmitting(true);
+    setMessengerMessage("");
     try {
+      const payload = validateReserve();
       const response = await apiRequest("/api/public/orders/reserve", "POST", payload);
       const reservationRef = String(response?.orderCode || response?.reference || response?.id || "").trim();
-      closeConfirmModal();
-      setHasClickedNotifyFacebook(false);
+      closeMessengerModal();
       openSuccessModal();
-      setMessage("Reservation sent. Notify the Facebook page now to process your order faster.");
       const metaPayload = {
         content_ids: [String(product.id)],
         content_name: product.name || "",
@@ -960,72 +965,42 @@ export default function ReservePage() {
         metaPayload.order_id = reservationRef;
       }
       trackMetaEvent("Lead", metaPayload);
+    } catch (err) {
+      setMessengerMessage(err.message || "Unable to submit your reservation. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const notifyViaFacebook = () => {
-    const targetUrl = SOLE_REAX_FACEBOOK_MESSENGER_URL || SOLE_REAX_FACEBOOK_PAGE_URL;
-    if (!targetUrl) {
-      setMessage("Facebook page URL is not configured.");
-      return;
-    }
-
-    setHasClickedNotifyFacebook(true);
-    copyOrderDetailsToClipboard({ silent: false }).catch(() => {
-      setMessage("Unable to copy order details automatically. Please copy your details manually.");
-    });
-
-    const popup = window.open(targetUrl, "_blank", "noopener,noreferrer");
-    if (popup) {
-      popup.focus();
-      return;
-    }
-
-    // Fallback for strict pop-up blockers.
-    window.location.assign(targetUrl);
-  };
-
-  const copyOrderDetailsToClipboard = async ({ silent = false } = {}) => {
+  const getOrderDetailsText = () => {
     const orderDetailsText = [
-      "Hi Sole Reax, I submitted a reservation.",
+      "Hi Sole Reax, I would like to reserve:",
       `Name: ${String(reserve.customerName || "").trim() || "-"}`,
       `Contact: ${String(reserve.customerContact || "").trim() || "-"}`,
       `Item: ${String(product?.name || "").trim() || "-"}`,
       `Color: ${formatColorwayLabel(reserve.colorway || "DEFAULT")}`,
       `Size: ${selectedSizeLabel || `US ${reserve.size || "-"}`}`,
-      `Quantity: ${Number(reserve.quantity || 0) || 1}`
+      `Quantity: ${Number(reserve.quantity || 0) || 1}`,
+      `Payment method: ${reserve.mop === "OTHER" ? reserve.mopOther : (CUSTOMER_MOP_OPTIONS.find((option) => option.value === reserve.mop)?.label || reserve.mop)}`,
+      `Estimated total: ${promoAppliedTotal === null ? "To be confirmed" : PHP_CURRENCY.format(promoAppliedTotal)}`
     ];
 
+    if (promoCode.trim()) orderDetailsText.push(`Promo code: ${promoCode.trim()}`);
     const trimmedNotes = String(reserve.notes || "").trim();
     if (trimmedNotes) {
       orderDetailsText.push(`Notes: ${trimmedNotes}`);
     }
 
-    const payloadText = orderDetailsText.join("\n");
+    return orderDetailsText.join("\n");
+  };
 
+  const copyOrderDetailsToClipboard = async () => {
     try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(payloadText);
-      } else {
-        const tempInput = document.createElement("input");
-        tempInput.value = payloadText;
-        tempInput.setAttribute("readonly", "true");
-        tempInput.style.position = "absolute";
-        tempInput.style.left = "-9999px";
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand("copy");
-        document.body.removeChild(tempInput);
-      }
-      if (!silent) {
-        setMessage("Order details copied and ready to send on Facebook.");
-      }
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(getOrderDetailsText());
+      setMessengerMessage("Details copied. Paste and send them in Messenger.");
     } catch {
-      if (!silent) {
-        setMessage("Unable to copy order details automatically. Please copy your details manually.");
-      }
+      setMessengerMessage("Could not copy automatically. Select and copy the details below.");
     }
   };
 
@@ -1574,7 +1549,9 @@ export default function ReservePage() {
         isOpen={isConfirmOpen}
         isSubmitting={isSubmitting}
         onClose={closeConfirmModal}
-        onSubmit={() => reserveNow().catch((err) => setMessage(err.message))}
+        onSubmit={() => {
+          try { startMessengerReservation(); } catch (err) { setMessage(err.message); }
+        }}
         product={product}
         reserve={reserve}
         isSelectedSizePreOrder={isSelectedSizePreOrder}
@@ -1601,9 +1578,26 @@ export default function ReservePage() {
         promoAppliedTotal={promoAppliedTotal}
       />
 
+      <ReserveMessengerModal
+        isOpen={isMessengerOpen}
+        isSubmitting={isSubmitting}
+        messengerUrl={SOLE_REAX_FACEBOOK_MESSENGER_URL || SOLE_REAX_FACEBOOK_PAGE_URL}
+        details={getOrderDetailsText()}
+        message={messengerMessage}
+        hasOpenedMessenger={hasClickedNotifyFacebook}
+        onOpenMessenger={() => {
+          setHasClickedNotifyFacebook(true);
+          copyOrderDetailsToClipboard();
+        }}
+        onCopy={copyOrderDetailsToClipboard}
+        onConfirm={reserveNow}
+        onEdit={() => {
+          closeMessengerModal();
+          openConfirmModal();
+        }}
+      />
       <ReserveSuccessModal
         isOpen={isSuccessOpen}
-        onNotifyFacebook={notifyViaFacebook}
         onBackToCollections={() => {
           closeSuccessModal();
           navigate(backToCollectionsPath);

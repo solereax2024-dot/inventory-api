@@ -171,7 +171,7 @@ export default function ReserveConfirmModal({
             </div>
           </div>
           <p className="field-hint modal-hint-top-10">
-            Sole Reax will contact you once the item is ship.
+            Next, send these details to Sole Reax on Messenger, then return here to submit your reservation.
           </p>
         </div>
 
@@ -190,7 +190,7 @@ export default function ReserveConfirmModal({
             onClick={onSubmit}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Submitting..." : "Confirm Reservation"}
+            {isSubmitting ? "Submitting..." : "Continue to Messenger"}
           </button>
         </div>
       </section>
