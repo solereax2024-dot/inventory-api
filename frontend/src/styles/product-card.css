@@ -539,8 +539,8 @@ body.theme-dark .product-sale-caption {
 }
 
 .product-image-out-of-stock {
-  opacity: 0.52;
-  filter: grayscale(0.55) saturate(0.82);
+  opacity: 1;
+  filter: none;
 }
 
 .product-image-cycle {
