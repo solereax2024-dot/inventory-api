@@ -72,28 +72,33 @@ public class GiveawayWheelService {
                 .findAllByEntryCountGreaterThanAndExcludedFromWheelFalseOrderByWheelDisplayOrderAscUpdatedAtDesc(0)
                 .stream()
                 .filter(entry -> entry.getEntryCount() > 0 && !entry.isDummy())
-                .filter(entry -> normalizedPrize == null || normalizedPrize.equals(entry.getPrizeValue()))
                 .toList();
 
-        int totalTickets = approvedEntries.stream()
+        List<GiveawayWheelEntry> assignedPrizeEntries = normalizedPrize == null
+                ? List.of()
+                : approvedEntries.stream()
+                        .filter(entry -> normalizedPrize.equals(entry.getPrizeValue()))
+                        .toList();
+        List<GiveawayWheelEntry> drawEntries = assignedPrizeEntries.isEmpty() ? approvedEntries : assignedPrizeEntries;
+
+        int totalTickets = drawEntries.stream()
                 .mapToInt(GiveawayWheelEntry::getEntryCount)
                 .sum();
-        String drawSnapshotHash = buildDrawSnapshotHash(approvedEntries);
+        String drawSnapshotHash = buildDrawSnapshotHash(drawEntries);
         if (totalTickets <= 0) {
             throw new IllegalArgumentException("No approved entries available for draw yet.");
         }
 
-        boolean hasTargetPrize = normalizedPrize != null;
-        int winningTicketIndex = hasTargetPrize ? 0 : ThreadLocalRandom.current().nextInt(totalTickets);
+        int winningTicketIndex = ThreadLocalRandom.current().nextInt(totalTickets);
         int runningTicketCount = 0;
         GiveawayWheelEntry winningEntry = null;
         int winnerTicketOffset = 0;
 
-        for (GiveawayWheelEntry entry : approvedEntries) {
+        for (GiveawayWheelEntry entry : drawEntries) {
             int entryTickets = Math.max(0, entry.getEntryCount());
-            if ((hasTargetPrize && winningEntry == null) || winningTicketIndex < runningTicketCount + entryTickets) {
+            if (winningTicketIndex < runningTicketCount + entryTickets) {
                 winningEntry = entry;
-                winnerTicketOffset = hasTargetPrize ? 0 : winningTicketIndex - runningTicketCount;
+                winnerTicketOffset = winningTicketIndex - runningTicketCount;
                 break;
             }
             runningTicketCount += entryTickets;
@@ -110,7 +115,7 @@ public class GiveawayWheelService {
         draw.setTotalTickets(totalTickets);
         draw.setWinningTicketIndex(winningTicketIndex);
         draw.setWinnerTicketOffset(winnerTicketOffset);
-        draw.setEligibleEntryCount(approvedEntries.size());
+        draw.setEligibleEntryCount(drawEntries.size());
         draw.setDrawSnapshotHash(drawSnapshotHash);
         draw.setCreatedAt(Instant.now());
 

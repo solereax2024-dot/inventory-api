@@ -163,6 +163,66 @@ class GiveawayWheelServiceTest {
     }
 
     @Test
+    void drawWinner_withSelectedPrizeStillRandomlyUsesApprovedEntriesWithoutPrizeAssignments() {
+        GiveawayWheelEntryResponse first = giveawayWheelService.createEntry(
+                "Unassigned One",
+                ENTRY_PASSWORD,
+                image("unassigned-follow-1.png"),
+                null,
+                null,
+                null,
+                image("unassigned-profile-1.png")
+        );
+        GiveawayWheelEntryResponse second = giveawayWheelService.createEntry(
+                "Unassigned Two",
+                ENTRY_PASSWORD,
+                image("unassigned-follow-2.png"),
+                null,
+                null,
+                null,
+                image("unassigned-profile-2.png")
+        );
+        giveawayWheelService.approveEntry(first.id());
+        giveawayWheelService.approveEntry(second.id());
+
+        GiveawayWheelDrawResponse draw = giveawayWheelService.drawWinner(false, "grandprize");
+
+        assertTrue(draw.winnerEntryId().equals(first.id()) || draw.winnerEntryId().equals(second.id()));
+        assertEquals(2, draw.eligibleEntryCount());
+        assertEquals("grandprize", draw.prizeValue());
+    }
+
+    @Test
+    void drawWinner_prefersEntryAssignedToSelectedPrize() {
+        GiveawayWheelEntryResponse assignedWinner = giveawayWheelService.createEntry(
+                "Assigned Winner",
+                ENTRY_PASSWORD,
+                image("assigned-follow.png"),
+                null,
+                null,
+                null,
+                image("assigned-profile.png")
+        );
+        GiveawayWheelEntryResponse otherEntrant = giveawayWheelService.createEntry(
+                "Other Entrant",
+                ENTRY_PASSWORD,
+                image("other-follow.png"),
+                null,
+                null,
+                null,
+                image("other-profile.png")
+        );
+        giveawayWheelService.approveEntry(assignedWinner.id());
+        giveawayWheelService.approveEntry(otherEntrant.id());
+        giveawayWheelService.setPrizeValue(assignedWinner.id(), "grandprize");
+
+        GiveawayWheelDrawResponse draw = giveawayWheelService.drawWinner(false, "grandprize");
+
+        assertEquals(assignedWinner.id(), draw.winnerEntryId());
+        assertEquals(1, draw.eligibleEntryCount());
+    }
+
+    @Test
     void drawWinner_skipsEntriesMarkedAsDummy() {
         GiveawayWheelEntryResponse regular = giveawayWheelService.createEntry(
                 "Real Joiner",
