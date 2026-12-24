@@ -148,6 +148,7 @@ export default function GiveawayWheelEntriesTable({
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [proofFilter, setProofFilter] = useState("ALL");
+  const [winnerFilter, setWinnerFilter] = useState("ALL");
   const [dummyFilter, setDummyFilter] = useState("ALL");
   const [imageViewer, setImageViewer] = useState({ isOpen: false, src: "", alt: "" });
   const [approveConfirm, setApproveConfirm] = useState({ isOpen: false, entry: null, proofType: "", proofLabel: "" });
@@ -171,20 +172,32 @@ export default function GiveawayWheelEntriesTable({
       const matchesQuery = !keyword || String(entry.fullName || "").toLowerCase().includes(keyword);
       const matchesStatus = statusFilter === "ALL" || String(entry.status || "").toUpperCase() === statusFilter;
       const matchesProof = matchesProofFilter(entry, proofFilter);
+      const matchesWinner = winnerFilter === "ALL"
+        || (winnerFilter === "WINNERS" && Boolean(entry.winner))
+        || (winnerFilter === "NON_WINNERS" && !entry.winner);
       const isDummy = Boolean(entry?.dummy);
       const matchesDummy = dummyFilter === "ALL"
         || (dummyFilter === "YES" && isDummy)
         || (dummyFilter === "NO" && !isDummy);
-      return matchesQuery && matchesStatus && matchesProof && matchesDummy;
+      return matchesQuery && matchesStatus && matchesProof && matchesWinner && matchesDummy;
     });
-  }, [dummyFilter, entries, proofFilter, query, statusFilter]);
+  }, [dummyFilter, entries, proofFilter, query, statusFilter, winnerFilter]);
 
-  const stats = useMemo(() => ({
-    total: entries.length,
-    approved: entries.filter((entry) => String(entry.status).toUpperCase() === "APPROVED").length,
-    pending: entries.filter((entry) => String(entry.status).toUpperCase() === "PENDING").length,
-    rejected: entries.filter((entry) => String(entry.status).toUpperCase() === "REJECTED").length,
-  }), [entries]);
+  const stats = useMemo(() => {
+    const activeWheelEntries = entries.filter((entry) => (
+      Math.max(0, Number(entry.entryCount) || 0) > 0
+      && !entry.excludedFromWheel
+      && !entry.dummy
+    ));
+    return {
+      total: entries.length,
+      approved: entries.filter((entry) => String(entry.status).toUpperCase() === "APPROVED").length,
+      pending: entries.filter((entry) => String(entry.status).toUpperCase() === "PENDING").length,
+      rejected: entries.filter((entry) => String(entry.status).toUpperCase() === "REJECTED").length,
+      activeWheelEntrants: activeWheelEntries.length,
+      activeWheelSlots: activeWheelEntries.reduce((total, entry) => total + Math.max(0, Number(entry.entryCount) || 0), 0),
+    };
+  }, [entries]);
 
   const confirmApprove = async () => {
     if (!approveConfirm.entry || !approveConfirm.proofType || !onApproveProof) return;
@@ -265,6 +278,8 @@ export default function GiveawayWheelEntriesTable({
             <span className="giveaway-player-summary-chip is-success">Approved: {stats.approved}</span>
             <span className="giveaway-player-summary-chip is-accent">Pending: {stats.pending}</span>
             <span className="giveaway-player-summary-chip is-muted">Rejected: {stats.rejected}</span>
+            <span className="giveaway-player-summary-chip is-success">On wheel: {stats.activeWheelEntrants}</span>
+            <span className="giveaway-player-summary-chip is-accent">Active slots: {stats.activeWheelSlots}</span>
           </div>
           <div className="giveaway-wheel-actions-toolbar" style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
             <button
@@ -334,6 +349,15 @@ export default function GiveawayWheelEntriesTable({
             <option value="HAS_REJECTED">May rejected proof</option>
             <option value="HAS_PENDING">May pending proof</option>
             <option value="MISSING_UPLOAD">May missing upload</option>
+          </select>
+        </label>
+
+        <label className="field" style={{ minWidth: 180 }}>
+          <span className="field-hint" style={{ display: "block", marginBottom: 6 }}>Filter winner</span>
+          <select value={winnerFilter} onChange={(event) => setWinnerFilter(event.target.value)}>
+            <option value="ALL">All entries</option>
+            <option value="WINNERS">Winners</option>
+            <option value="NON_WINNERS">Non-winners</option>
           </select>
         </label>
 

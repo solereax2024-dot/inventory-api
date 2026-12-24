@@ -302,6 +302,23 @@ class GiveawayWheelServiceTest {
     }
 
     @Test
+    void listWheelEntries_excludesDummyJoinersFromLiveWheelSlots() {
+        GiveawayWheelEntryResponse created = giveawayWheelService.createEntry(
+                "Dummy Not On Wheel",
+                ENTRY_PASSWORD,
+                image("dummy-wheel-follow.png"),
+                null,
+                null,
+                null,
+                image("dummy-wheel-profile.png")
+        );
+        giveawayWheelService.approveEntry(created.id());
+        giveawayWheelService.setDummyStatus(created.id(), true);
+
+        assertTrue(giveawayWheelService.listWheelEntries().isEmpty());
+    }
+
+    @Test
     void createEntry_keepsUploadedProofsPendingUntilTheyAreValidated() {
         GiveawayWheelEntryResponse response = giveawayWheelService.createEntry(
                 "Juan Dela Cruz",

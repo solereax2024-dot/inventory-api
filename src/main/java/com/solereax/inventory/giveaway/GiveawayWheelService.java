@@ -315,6 +315,7 @@ public class GiveawayWheelService {
     @Transactional(readOnly = true)
     public List<GiveawayWheelEntrySummaryResponse> listWheelEntries() {
         return giveawayWheelEntryRepository.findAllByEntryCountGreaterThanAndExcludedFromWheelFalseOrderByWheelDisplayOrderAscUpdatedAtDesc(0).stream()
+                .filter(entry -> !entry.isDummy())
                 .map(this::toSummaryResponse)
                 .toList();
     }
