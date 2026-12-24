@@ -742,6 +742,7 @@ export default function GiveawayWheelPage() {
   const sideSearchTitle = "Check Your Entry";
   const sideSearchDescription = "Check your status.";
   const firstSpinAt = String(giveawaySettings?.firstSpinAt || "").trim();
+  const firstSpinName = String(giveawaySettings?.firstSpinLabel || "").trim() || "First Spin";
   const firstSpinDate = parseFirstSpinDate(firstSpinAt);
   const firstSpinLabel = formatFirstSpinDate(firstSpinAt);
   const firstSpinCountdown = useCountdown(firstSpinDate ? firstSpinDate.toISOString() : null, Boolean(firstSpinDate));
@@ -1919,7 +1920,7 @@ export default function GiveawayWheelPage() {
                 <p>{sidePrizeDescription}</p>
                 {firstSpinLabel ? (
                   <div className="giveaway-wheel-first-spin-card" aria-live="polite">
-                    <span className="giveaway-wheel-first-spin-kicker">First Spin</span>
+                    <span className="giveaway-wheel-first-spin-kicker">{firstSpinName}</span>
                     <strong>{firstSpinLabel}</strong>
                     <span className="giveaway-wheel-first-spin-countdown">
                       Countdown: {firstSpinCountdown.label || "Live now"}

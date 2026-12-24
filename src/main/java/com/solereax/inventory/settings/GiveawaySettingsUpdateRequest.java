@@ -17,6 +17,7 @@ public record GiveawaySettingsUpdateRequest(
         Integer prizeImageCount,
         String prizeImageAlt,
         String firstSpinAt,
+        String firstSpinLabel,
         String consolationTitle,
         String consolationPrizeOne,
         String consolationPrizeTwo,

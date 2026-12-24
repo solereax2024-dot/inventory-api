@@ -343,7 +343,18 @@ export default function GamingSettingsSection({
                     </label>
 
                     <label className="giveaway-settings-field giveaway-settings-field-wide">
-                      <span>First Spin Date & Time</span>
+                      <span>Spin Name</span>
+                      <input
+                        type="text"
+                        value={safeGiveawaySettings.firstSpinLabel}
+                        onChange={(event) => onGiveawaySettingChange("firstSpinLabel", event.target.value)}
+                        placeholder="First Spin"
+                        maxLength={60}
+                      />
+                    </label>
+
+                    <label className="giveaway-settings-field giveaway-settings-field-wide">
+                      <span>Spin Date & Time</span>
                       <input
                         type="datetime-local"
                         value={toDatetimeLocalValue(safeGiveawaySettings.firstSpinAt)}
