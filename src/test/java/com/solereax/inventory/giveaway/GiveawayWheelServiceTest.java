@@ -77,6 +77,12 @@ class GiveawayWheelServiceTest {
                     .filter(entry -> entry.getId().equals(entryId))
                     .findFirst();
         });
+        when(giveawayWheelEntryRepository.findAllByFullNameIgnoreCase(anyString())).thenAnswer(invocation -> {
+            String fullName = invocation.getArgument(0, String.class);
+            return storedEntries.stream()
+                    .filter(entry -> entry.getFullName().equalsIgnoreCase(fullName))
+                    .toList();
+        });
         when(giveawayWheelEntryRepository.findAllByEntryCountGreaterThanOrderByUpdatedAtDesc(anyInt())).thenAnswer(invocation -> {
             Integer minimumCount = invocation.getArgument(0, Integer.class);
             return storedEntries.stream()
@@ -160,6 +166,30 @@ class GiveawayWheelServiceTest {
         assertTrue(draw.winningTicketIndex() >= 0);
         assertTrue(draw.winningTicketIndex() < draw.totalTickets());
         assertTrue(draw.winnerEntryId().equals(first.id()) || draw.winnerEntryId().equals(second.id()));
+    }
+
+    @Test
+    void decideWinner_removeDecisionRemovesWinnerFromActiveWheelEntries() {
+        GiveawayWheelEntryResponse created = giveawayWheelService.createEntry(
+                "Removed From Wheel",
+                ENTRY_PASSWORD,
+                image("removed-follow.png"),
+                null,
+                null,
+                null,
+                image("removed-profile.png")
+        );
+        giveawayWheelService.approveEntry(created.id());
+        GiveawayWheelDrawResponse draw = giveawayWheelService.drawWinner(false);
+
+        giveawayWheelService.decideWinner(draw.winnerEntryId(), true);
+
+        assertTrue(giveawayWheelService.listWheelEntries().isEmpty());
+        assertTrue(storedEntries.stream()
+                .filter(entry -> entry.getId().equals(draw.winnerEntryId()))
+                .findFirst()
+                .orElseThrow()
+                .isExcludedFromWheel());
     }
 
     @Test

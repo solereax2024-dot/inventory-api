@@ -514,6 +514,7 @@ export default function GiveawayWheelPage() {
   const entryModalRef = useRef(null);
   const lastFocusedElementRef = useRef(null);
   const wheelAudioContextRef = useRef(null);
+  const wheelEntriesRequestIdRef = useRef(0);
   const spinTickTimeoutIdsRef = useRef([]);
   const pointerTickTimeoutRef = useRef(null);
   const [wheelEntries, setWheelEntries] = useState([]);
@@ -578,9 +579,12 @@ export default function GiveawayWheelPage() {
   const [showEntryPassword, setShowEntryPassword] = useState(false);
 
   const loadWheelEntries = async () => {
+    const requestId = ++wheelEntriesRequestIdRef.current;
     try {
       const data = await apiRequest("/api/public/giveaway-wheel/entries/wheel");
-      setWheelEntries(Array.isArray(data) ? data : []);
+      if (requestId === wheelEntriesRequestIdRef.current) {
+        setWheelEntries(Array.isArray(data) ? data : []);
+      }
     } catch (error) {
       // Keep the page usable even if wheel feed refresh fails.
     }
@@ -1299,7 +1303,6 @@ export default function GiveawayWheelPage() {
       setIsPointerPing(true);
       playWheelWinnerTick();
       window.setTimeout(() => setIsPointerPing(false), 700);
-      loadWheelEntries().catch(() => undefined);
       setWinnerPopup({
         isOpen: true,
         winnerName: formatEntryDisplayName(
@@ -1378,6 +1381,13 @@ export default function GiveawayWheelPage() {
         undefined,
         hostSession.token
       );
+      if (remove) {
+        const winnerName = String(latestDrawResult?.winnerFullName || "").trim().toLowerCase();
+        setWheelEntries((previous) => previous.filter((entry) => (
+          Number(entry.id) !== winnerEntryId
+          && (!winnerName || String(entry.fullName || "").trim().toLowerCase() !== winnerName)
+        )));
+      }
       setWinnerPopup((previous) => ({ ...previous, removed: Boolean(remove), decisionPending: false }));
       await loadWheelEntries();
     } catch (error) {
