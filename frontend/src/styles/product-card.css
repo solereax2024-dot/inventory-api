@@ -2,7 +2,7 @@
   margin: 0;
   font-size: 19px;
   line-height: 1.26;
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: -0.02em;
   color: #111827;
   display: -webkit-box;
@@ -69,7 +69,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
 }
 
@@ -83,7 +83,7 @@
   overflow: hidden;
   font-size: 15px;
   line-height: 1.28;
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: -0.02em;
   color: #111827;
 }
@@ -276,7 +276,7 @@ body.theme-dark .product-price-sale {
   right: 6px;
   z-index: 3;
   margin-top: 0;
-  font-size: 7.5px;
+  font-size: 9px;
   padding: 2px 7px;
   background: color-mix(in srgb, var(--primary-soft-2) 82%, #ffffff);
   backdrop-filter: blur(2px);
@@ -292,7 +292,7 @@ body.theme-dark .product-price-sale {
   left: 6px;
   z-index: 3;
   margin-top: 0;
-  font-size: 7.5px;
+  font-size: 9px;
   padding: 2px 7px;
   background: color-mix(in srgb, var(--primary-soft-2) 82%, #ffffff);
   backdrop-filter: blur(2px);
@@ -314,7 +314,7 @@ body.theme-dark .product-price-sale {
   left: 6px;
   z-index: 3;
   margin-top: 0;
-  font-size: 8.5px;
+  font-size: 9px;
   padding: 3px 9px;
   background: color-mix(in srgb, var(--primary-soft-2) 82%, #ffffff);
   backdrop-filter: blur(2px);
@@ -337,8 +337,9 @@ body.theme-dark .product-price-sale {
   z-index: 3;
   display: inline-flex;
   align-items: center;
+  max-width: calc(50% - 10px);
   gap: 5px;
-  font-size: 8.5px;
+  font-size: 10px;
   color: color-mix(in srgb, var(--primary-dark) 24%, #475569);
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -351,6 +352,17 @@ body.theme-dark .product-price-sale {
   pointer-events: none;
 }
 
+.product-demand-overlay svg {
+  flex: 0 0 auto;
+}
+
+.product-demand-overlay > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .product-sale-badge {
   position: absolute;
   top: 6px;
@@ -359,10 +371,11 @@ body.theme-dark .product-price-sale {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  max-width: calc(50% - 10px);
   padding: 2px 8px;
   min-height: 19px;
   border-radius: 4px;
-  font-size: 7px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -374,6 +387,13 @@ body.theme-dark .product-price-sale {
   box-shadow: 0 2px 8px rgba(127, 29, 29, 0.22);
   opacity: 0.96;
   pointer-events: none;
+}
+
+.product-sale-badge > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .is-sale-coming-soon-product-card .product-sale-badge {
@@ -502,11 +522,11 @@ body.theme-dark .product-sale-caption {
   width: 100%;
   aspect-ratio: 1 / 1;
   min-height: clamp(240px, 40vw, 340px);
-  border-radius: 0;
+  border-radius: 12px;
   overflow: hidden;
   margin-bottom: 8px;
   padding: 0;
-  background: transparent;
+  background: var(--surface-2);
   border: 0;
   display: flex;
   align-items: center;
@@ -516,7 +536,7 @@ body.theme-dark .product-sale-caption {
 .product-image-button {
   padding: 0;
   border: 0;
-  background: transparent;
+  background: var(--surface-2);
   display: block;
   cursor: pointer;
   text-decoration: none;
@@ -610,7 +630,7 @@ body.theme-dark .product-sale-caption {
   .product-card h3 {
     font-size: 16px;
     line-height: 1.3;
-    font-weight: 400;
+    font-weight: 500;
   }
 
   .product-card-corner-left h3 {
@@ -651,20 +671,20 @@ body.theme-dark .product-sale-caption {
   .department-chip-on-image,
   .department-chip-left,
   .department-chip-bottom {
-    font-size: 6.5px;
+    font-size: 9px;
     padding: 1px 6px;
   }
 
   .product-demand-overlay {
     gap: 3px;
-    font-size: 6.5px;
+    font-size: 9px;
     padding: 2px 6px;
   }
 
   .product-sale-badge {
     min-height: 18px;
     padding: 2px 7px;
-    font-size: 6px;
+    font-size: 9px;
   }
 
 }
@@ -688,22 +708,22 @@ body.theme-dark .product-sale-caption {
    }
 
    .department-chip-left {
-     font-size: 5px;
+     font-size: 8px;
    }
 
    .department-chip-bottom {
-     font-size: 6px;
+     font-size: 8px;
    }
 
    .product-demand-overlay {
-     font-size: 6px;
+     font-size: 8px;
      padding: 1px 5px;
    }
 
    .product-sale-badge {
      min-height: 16px;
      padding: 1px 6px;
-     font-size: 5.5px;
+     font-size: 8px;
    }
 
    .product-price {
@@ -720,6 +740,6 @@ body.theme-dark .product-sale-caption {
 
 
    .department-chip-on-image {
-     font-size: 5px;
+     font-size: 8px;
    }
 }

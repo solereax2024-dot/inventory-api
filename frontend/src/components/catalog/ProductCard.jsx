@@ -233,13 +233,13 @@ export default function ProductCard({
         ) : null}
         <small className="product-demand-overlay">
           <Eye size={11} strokeWidth={2.2} />
-          {uniqueViewCount.toLocaleString()}
+          <span>{uniqueViewCount.toLocaleString()}</span>
         </small>
         {showSaleBadge && primarySalePromotion ? (
           <span className="product-sale-badge">
-            {isUpcomingSale
+            <span>{isUpcomingSale
               ? `${compactSaleCampaignLabel} Soon · ${upcomingCountdown.label || "Soon"}`
-              : (primarySalePromotion.buyOneTakeOne ? "B1T1" : "Sale")}
+              : (primarySalePromotion.buyOneTakeOne ? "B1T1" : "Sale")}</span>
           </span>
         ) : null}
         {(() => {

@@ -83,6 +83,20 @@ test("catalog cards link to the selected product and colorway", () => {
   assert.match(html, /aria-label="View Test Shoe"/);
 });
 
+test("sale cards retain separate view and sale text for responsive truncation", () => {
+  const html = renderToStaticMarkup(React.createElement(ProductCard, {
+    product: {
+      id: 12,
+      name: "Test Shoe",
+      viewCount: 1234567,
+      salePromotions: [{ name: "Upcoming Sale", activeNow: false, startsAt: "2999-01-01T00:00:00Z" }]
+    },
+    onReserveClick() {}
+  }));
+  assert.ok(html.includes(`<span>${(1234567).toLocaleString()}</span>`));
+  assert.match(html, /class="product-sale-badge"><span>.*Soon/);
+});
+
 test("a missing pre-order stock price remains unknown instead of becoming zero", () => {
   const product = { stocks: [
     { colorway: "BLACK", size: "8", sizeGroup: "STANDARD", quantity: 0, price: null },

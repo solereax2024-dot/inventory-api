@@ -4,8 +4,8 @@
   z-index: 20;
   background: color-mix(in srgb, var(--surface-raised) 96%, #ffffff);
   backdrop-filter: blur(10px);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 88%, #e2e8f0);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.035);
   overflow: visible;
   transition: background .3s ease, border-color .3s ease;
 }
@@ -55,7 +55,7 @@
   min-height: 38px;
   padding: 0 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: 999px;
   text-decoration: none;
   font-size: 15px;
   font-weight: 500;
@@ -63,29 +63,26 @@
   color: color-mix(in srgb, var(--primary-dark) 48%, #475569);
   white-space: nowrap;
   opacity: 0.88;
-  transition: color 0.2s ease, opacity 0.2s ease, text-decoration-color 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
 }
 
 .site-center-nav-link:hover {
-  background: transparent;
+  background: color-mix(in srgb, var(--primary-soft) 65%, transparent);
   color: color-mix(in srgb, var(--primary-dark) 80%, #0f172a);
   opacity: 1;
   text-decoration: none;
 }
 
 .site-center-nav-link.active {
-  background: transparent;
+  background: color-mix(in srgb, var(--primary-soft) 72%, transparent);
   color: color-mix(in srgb, var(--primary-dark) 86%, #111827);
   opacity: 1;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+  text-decoration: none;
 }
 
 .site-center-nav-link:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  outline: none;
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
 }
 
 .site-center-nav-link-soon {
@@ -1236,15 +1233,19 @@ body.theme-dark .site-center-nav-link {
 }
 
 body.theme-dark .site-center-nav-link:hover {
-  background: transparent;
+  background: color-mix(in srgb, var(--primary) 25%, transparent);
   color: #f8fafc;
   opacity: 1;
 }
 
 body.theme-dark .site-center-nav-link.active {
-  background: transparent;
+  background: color-mix(in srgb, var(--primary) 38%, transparent);
   color: #ffffff;
   opacity: 1;
+}
+
+body.theme-dark .site-center-nav-link:focus-visible {
+  outline-color: #e2e8f0;
 }
 
 body.theme-dark .menu-trigger {

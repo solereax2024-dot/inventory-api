@@ -958,7 +958,7 @@ a.reserve-confirm-submit-btn[aria-disabled="true"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
+  background: var(--surface-2);
   border: 0;
   border-radius: 12px;
   overflow: hidden;
@@ -2973,7 +2973,7 @@ body.theme-dark .reserve-size-price-badge {
   background: color-mix(in srgb, var(--primary-soft) 38%, #f1f5f9);
   color: color-mix(in srgb, var(--primary) 80%, #334155);
   border: 1px solid color-mix(in srgb, var(--primary) 20%, #e2e8f0);
-  font-size: 7.5px;
+  font-size: 10px;
   font-weight: var(--caps-label-weight);
   letter-spacing: var(--caps-label-track);
   text-transform: uppercase;
@@ -2984,7 +2984,7 @@ body.theme-dark .reserve-size-price-badge {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 7.75px;
+  font-size: 10px;
   font-weight: 500;
   color: #64748b;
 }
@@ -2992,7 +2992,7 @@ body.theme-dark .reserve-size-price-badge {
 .reserve-sold-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 7.75px;
+  font-size: 10px;
   font-weight: 500;
   color: #64748b;
 }

@@ -33,7 +33,7 @@
   --border-strong: #94a3b8;
   --text: #0f172a;
   --text-strong: #111827;
-  --text-muted: #64748b;
+  --text-muted: #526174;
   --text-soft: #94a3b8;
   --primary: #4f46e5;
   --primary-strong: #4338ca;
@@ -62,8 +62,8 @@
   --danger-soft: #fee2e2;
   --success: #16a34a;
   --warning: #d97706;
-  --shadow-sm: 0 3px 10px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 8px 18px rgba(15, 23, 42, 0.06);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.05);
   --shadow-lg: 0 12px 26px rgba(15, 23, 42, 0.08);
   --shadow-xl: 0 16px 34px rgba(15, 23, 42, 0.1);
   --caps-label-size: 11px;
@@ -73,10 +73,10 @@
   --typo-display-weight: 300;
   --typo-display-line: 1.02;
   --typo-section-size: clamp(1.05rem, 1.6vw, 1.3rem);
-  --typo-section-weight: 400;
+  --typo-section-weight: 600;
   --typo-section-track: -0.01em;
   --typo-card-title-size: 13.5px;
-  --typo-card-title-weight: 400;
+  --typo-card-title-weight: 500;
   --typo-brand-card-title-size: 16px;
   --typo-rail-title-size: 22px;
   --typo-rail-title-weight: 500;
@@ -103,7 +103,7 @@
 
 body {
   margin: 0;
-  font-family: matter, "Helvetica Neue", Arial, sans-serif;
+  font-family: matter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   font-size: 14px;
   background: var(--bg-base);
   color: var(--text-strong);
@@ -430,7 +430,7 @@ body {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 20px;
   box-shadow: var(--shadow-md);
   transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
@@ -1073,10 +1073,8 @@ table {
 
 .site-footer {
   margin-top: auto;
-  border-top: 1px solid var(--border);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--primary-soft) 38%, transparent), transparent 48%),
-    var(--footer-bg);
+  border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  background: var(--footer-bg);
   backdrop-filter: blur(10px);
 }
 
@@ -1098,7 +1096,7 @@ table {
 .site-footer-brand {
   font-weight: 700;
   color: var(--text);
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
 }
 
 .site-footer-copy {
