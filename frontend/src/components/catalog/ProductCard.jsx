@@ -149,7 +149,6 @@ export default function ProductCard({
     },
     [product, selectedColorway]
   );
-  const isSelectedColorwayOutOfStock = !Boolean(colorwayDetails?.hasStock ?? product?.hasStock ?? false);
   const uniqueViewCount = Number(product?.viewCount || 0);
   const isLegacyMetaLayout = metaLayout === "legacy";
   const brandLabel = product?.brand || (colorwayDetails?.department ? formatEnumLabel(colorwayDetails.department) : "");
@@ -229,9 +228,6 @@ export default function ProductCard({
           <Eye size={11} strokeWidth={2.2} />
           {uniqueViewCount.toLocaleString()}
         </small>
-        {isSelectedColorwayOutOfStock ? (
-          <span className="product-sold-out-badge">Pre-order</span>
-        ) : null}
         {showSaleBadge && primarySalePromotion ? (
           <span className="product-sale-badge">
             {isUpcomingSale
@@ -247,7 +243,7 @@ export default function ProductCard({
             return (
               <img
                 key={`${product.id}-${selectedColorway}`}
-                  className={`product-image${autoCycleColorways ? " product-image-cycle" : ""}${isSelectedColorwayOutOfStock ? " product-image-out-of-stock" : ""}`}
+                  className={`product-image${autoCycleColorways ? " product-image-cycle" : ""}`}
                 src={imgUrl}
                 alt={product.name}
                 loading="lazy"

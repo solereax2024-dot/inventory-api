@@ -538,10 +538,6 @@ body.theme-dark .product-sale-caption {
   transition: transform 0.25s ease, opacity 0.22s ease, filter 0.22s ease;
 }
 
-.product-image-out-of-stock {
-  opacity: 1;
-  filter: none;
-}
 
 .product-image-cycle {
   animation: product-image-cycle-fade 780ms cubic-bezier(0.22, 0.61, 0.36, 1);
