@@ -58,7 +58,7 @@ test("availability dialog clearly distinguishes in-stock and pre-order choices",
   assert.match(preorder, /Choose another size/);
 });
 
-test("out-of-stock catalog cards show a pre-order badge", () => {
+test("out-of-stock catalog cards do not show a pre-order badge", () => {
   const html = renderToStaticMarkup(React.createElement(ProductCard, {
     product: {
       id: 1,
@@ -69,8 +69,18 @@ test("out-of-stock catalog cards show a pre-order badge", () => {
     },
     onReserveClick() {}
   }));
-  assert.match(html, /product-sold-out-badge">Pre-order</);
+  assert.match(html, /Test Shoe/);
+  assert.doesNotMatch(html, /product-sold-out-badge|pre-order/i);
   assert.doesNotMatch(html, />Sold Out</);
+});
+
+test("catalog cards link to the selected product and colorway", () => {
+  const html = renderToStaticMarkup(React.createElement(ProductCard, {
+    product: { id: 12, name: "Test Shoe", mainColor: "BLACK/WHITE", colorways: ["BLACK/WHITE"] },
+    onReserveClick() {}
+  }));
+  assert.match(html, /<a href="\/reserve\/12\?colorway=BLACK%2FWHITE"/);
+  assert.match(html, /aria-label="View Test Shoe"/);
 });
 
 test("a missing pre-order stock price remains unknown instead of becoming zero", () => {

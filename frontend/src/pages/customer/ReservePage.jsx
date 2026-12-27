@@ -13,6 +13,7 @@ import { applyPromotionPreviewPrice, formatMaskedPriceDisplay, PHP_CURRENCY, for
 import { trackMetaEvent } from "../../utils/tracking";
 import { stripColorwayFromDescription } from "../../utils/productDescription";
 import { getProductColorways } from "../../utils/productFormHelpers";
+import { rankRelatedProducts, relatedCatalogPaths } from "../../utils/relatedProducts";
 import { ProductCard } from "../../components/catalog";
 import ReserveSizeGrid from "../../components/catalog/ReserveSizeGrid";
 import ReserveSizeAvailabilityModal from "../../components/modals/customer/ReserveSizeAvailabilityModal";
@@ -26,6 +27,7 @@ import { useCountdown, useModalState, useToggleState } from "../../hooks";
 const ZOOM_LEVELS = [1, 2, 3];
 const ZOOM_LABELS = ["Click to zoom", "2x · click for 3x", "3x · click to reset"];
 const DESKTOP_BREAKPOINT = 901;
+const MOBILE_ACCORDION_BREAKPOINT = 720;
 const DESKTOP_BASE_IMAGE_SCALE = 1;
 const MOBILE_BASE_IMAGE_SCALE = 1;
 const ENABLE_ONLINE_PAYMENT = String(import.meta.env.VITE_ENABLE_PAYMONGO_CHECKOUT || "").toLowerCase() === "true";
@@ -38,6 +40,7 @@ export default function ReservePage() {
   const { productId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
+  const [relatedCandidates, setRelatedCandidates] = useState([]);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const {
@@ -129,15 +132,6 @@ export default function ReservePage() {
 
         setProducts(selectedProduct ? [selectedProduct] : []);
         setIsLoading(false);
-
-        apiRequest("/api/public/products")
-          .then((data) => {
-            if (cancelled) {
-              return;
-            }
-            setProducts(Array.isArray(data) ? data : (selectedProduct ? [selectedProduct] : []));
-          })
-          .catch(() => {});
       } catch (err) {
         if (!cancelled) {
           setMessage(err.message);
@@ -156,6 +150,28 @@ export default function ReservePage() {
     () => products.find((p) => String(p.id) === String(productId)),
     [products, productId]
   );
+
+  useEffect(() => {
+    if (!product) return;
+    const name = String(product.name || "").trim();
+    const brand = String(product.brand || "").trim();
+    document.title = `${name}${brand ? ` - ${brand}` : ""} | Sole Reax PH`;
+  }, [product]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setRelatedCandidates([]);
+    if (!product || !reserve.colorway) return () => { cancelled = true; };
+
+    const paths = relatedCatalogPaths(product, reserve.colorway);
+    Promise.allSettled(paths.map((path) => apiRequest(path))).then((results) => {
+      if (cancelled) return;
+      setRelatedCandidates(results.flatMap((result) => (
+        result.status === "fulfilled" && Array.isArray(result.value?.items) ? result.value.items : []
+      )));
+    });
+    return () => { cancelled = true; };
+  }, [product, reserve.colorway]);
 
   useEffect(() => {
     if (!product?.id || !reserve.colorway) {
@@ -505,54 +521,8 @@ export default function ReservePage() {
   const zoomLevel = ZOOM_LEVELS[zoomIdx];
 
   const relatedProducts = useMemo(() => {
-    if (!product) return [];
-
-    const baseDetails = getColorwayDetails(product, reserve.colorway);
-    const baseBrand = (product.brand || "").trim().toLowerCase();
-    const baseCategory = (baseDetails.category || product.category || "").trim().toUpperCase();
-    const baseDepartment = (baseDetails.department || product.department || "").trim().toUpperCase();
-    const baseType = (baseDetails.productType || product.productType || "").trim().toUpperCase();
-
-    return products
-      .filter((candidate) => candidate.id !== product.id)
-      .map((candidate) => {
-        const candidateDetails = getColorwayDetails(candidate, candidate.stocks?.[0]?.colorway || "DEFAULT");
-        const candidateBrand = (candidate.brand || "").trim().toLowerCase();
-        const candidateCategory = (candidateDetails.category || candidate.category || "").trim().toUpperCase();
-        const candidateDepartment = (candidateDetails.department || candidate.department || "").trim().toUpperCase();
-        const candidateType = (candidateDetails.productType || candidate.productType || "").trim().toUpperCase();
-
-        let score = 0;
-        const reasons = [];
-        if (baseBrand && candidateBrand === baseBrand) {
-          score += 5;
-          reasons.push("Same brand");
-        }
-        if (baseCategory && candidateCategory === baseCategory) {
-          score += 3;
-          reasons.push("Same category");
-        }
-        if (baseDepartment && candidateDepartment === baseDepartment) {
-          score += 2;
-          reasons.push("Same sizing");
-        }
-        if (baseType && candidateType === baseType) {
-          score += 1;
-        }
-
-        return { candidate, score, reasons };
-      })
-      .filter((entry) => entry.score > 0)
-      .sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        return (a.candidate.name || "").localeCompare(b.candidate.name || "");
-      })
-      .slice(0, 8)
-      .map((entry) => ({
-        product: entry.candidate,
-        reasons: entry.reasons.slice(0, 2)
-      }));
-  }, [products, product, reserve.colorway]);
+    return rankRelatedProducts(product, reserve.colorway, relatedCandidates);
+  }, [relatedCandidates, product, reserve.colorway]);
 
   useEffect(() => {
     const rail = thumbnailRailRef.current;
@@ -820,52 +790,51 @@ export default function ReservePage() {
 
    const scrollToField = (fieldId) => {
      let targetElement = null;
-     let scrollOptions = { behavior: "smooth", block: "center" };
+     const isMobileAccordion = window.innerWidth <= MOBILE_ACCORDION_BREAKPOINT;
 
      if (fieldId === "size" && sizeSectionRef.current) {
-       if (window.innerWidth < DESKTOP_BREAKPOINT) {
+       if (isMobileAccordion) {
           setMobileOpenSection("size");
        }
        targetElement = sizeSectionRef.current;
      } else if (fieldId === "quantity" && quantitySectionRef.current) {
-       if (window.innerWidth < DESKTOP_BREAKPOINT) {
+       if (isMobileAccordion) {
           setMobileOpenSection("quantity");
        }
        targetElement = quantitySectionRef.current;
      } else if (fieldId === "customerName" && customerNameInputRef.current) {
-       if (window.innerWidth < DESKTOP_BREAKPOINT) {
+       if (isMobileAccordion) {
           setMobileOpenSection("info");
        }
        targetElement = customerNameInputRef.current;
-       scrollOptions = { behavior: "smooth", block: "nearest" };
      } else if (fieldId === "customerContact" && customerContactInputRef.current) {
-       if (window.innerWidth < DESKTOP_BREAKPOINT) {
+       if (isMobileAccordion) {
           setMobileOpenSection("info");
        }
        targetElement = customerContactInputRef.current;
-       scrollOptions = { behavior: "smooth", block: "nearest" };
      } else if (fieldId === "mop" && customerMopInputRef.current) {
-       if (window.innerWidth < DESKTOP_BREAKPOINT) {
+       if (isMobileAccordion) {
           setMobileOpenSection("info");
        }
        targetElement = customerMopInputRef.current;
-       scrollOptions = { behavior: "smooth", block: "nearest" };
      } else if (fieldId === "mopOther" && customerMopOtherInputRef.current) {
-       if (window.innerWidth < DESKTOP_BREAKPOINT) {
+       if (isMobileAccordion) {
           setMobileOpenSection("info");
        }
        targetElement = customerMopOtherInputRef.current;
-       scrollOptions = { behavior: "smooth", block: "nearest" };
      }
 
      if (targetElement) {
-       // Scroll into view with smooth behavior
-       targetElement.scrollIntoView(scrollOptions);
-
-       // Focus on input fields for better UX
-       if (fieldId === "customerName" || fieldId === "customerContact" || fieldId === "mop" || fieldId === "mopOther") {
-         setTimeout(() => targetElement?.focus(), 300);
-       }
+       const revealField = () => {
+         if (!targetElement.isConnected) return;
+         if (["customerName", "customerContact", "mop", "mopOther"].includes(fieldId)) {
+           targetElement.focus({ preventScroll: true });
+         }
+         targetElement.scrollIntoView({ behavior: "smooth", block: "center" });
+       };
+       // Allow the mobile accordion to open before scrolling or focusing its contents.
+       if (isMobileAccordion) window.setTimeout(revealField, 300);
+       else revealField();
      }
    };
 
@@ -1246,6 +1215,19 @@ export default function ReservePage() {
               ) : null}
             </div>
 
+             <ol className="reserve-progress" aria-label="Reservation progress">
+               {[
+                 ["size", "Size"],
+                 ["quantity", "Quantity"],
+                 ["info", "Your info"],
+                 ["ready", "Review & send"],
+               ].map(([step, label], index) => (
+                 <li key={step} className={guidedActionStep === step ? "current" : ""} aria-current={guidedActionStep === step ? "step" : undefined}>
+                   <span aria-hidden="true">{index + 1}</span> {label}
+                 </li>
+               ))}
+             </ol>
+
              {/* Size & Availability */}
              <div 
                ref={sizeSectionRef}
@@ -1386,8 +1368,10 @@ export default function ReservePage() {
               <label>Your Info</label>
               <div className="customer-info-grid">
                  <div className="customer-info-field">
-                   <span className="customer-field-label">Name <span className="required">*</span></span>
+                   <label className="customer-field-label" htmlFor="reserve-customer-name">Name <span className="required">*</span></label>
                    <input
+                     id="reserve-customer-name"
+                     autoComplete="name"
                      ref={customerNameInputRef}
                      placeholder="Enter your name"
                      value={reserve.customerName}
@@ -1396,8 +1380,9 @@ export default function ReservePage() {
                    />
                  </div>
                  <div className="customer-info-field">
-                   <span className="customer-field-label">Contact (Number / FB / IG) <span className="required">*</span></span>
+                   <label className="customer-field-label" htmlFor="reserve-customer-contact">Contact (Number / FB / IG) <span className="required">*</span></label>
                    <input
+                     id="reserve-customer-contact"
                      ref={customerContactInputRef}
                      placeholder="Enter your contact"
                      value={reserve.customerContact}
@@ -1406,8 +1391,9 @@ export default function ReservePage() {
                    />
                  </div>
                  <div className="customer-info-field">
-                   <span className="customer-field-label">Preferred MOP <span className="required">*</span></span>
+                   <label className="customer-field-label" htmlFor="reserve-customer-mop">Preferred MOP <span className="required">*</span></label>
                    <select
+                     id="reserve-customer-mop"
                      ref={customerMopInputRef}
                      value={reserve.mop}
                      onChange={(e) => {
@@ -1428,8 +1414,9 @@ export default function ReservePage() {
                  </div>
                  {reserve.mop === "OTHER" ? (
                    <div className="customer-info-field">
-                     <span className="customer-field-label">Specify MOP <span className="required">*</span></span>
+                     <label className="customer-field-label" htmlFor="reserve-customer-mop-other">Specify MOP <span className="required">*</span></label>
                      <input
+                       id="reserve-customer-mop-other"
                        ref={customerMopOtherInputRef}
                        placeholder="Example: Bank transfer"
                        maxLength={120}
@@ -1441,8 +1428,9 @@ export default function ReservePage() {
                  ) : null}
               </div>
               <div className="customer-notes-field">
-                <span className="customer-field-label">Notes <span className="field-hint-inline">(optional)</span></span>
+                <label className="customer-field-label" htmlFor="reserve-customer-notes">Notes <span className="field-hint-inline">(optional)</span></label>
                 <textarea
+                  id="reserve-customer-notes"
                   className="notes-textarea"
                   placeholder="Any special requests or notes?"
                   value={reserve.notes}
@@ -1469,8 +1457,8 @@ export default function ReservePage() {
 
         <div className="reserve-sticky-cta" role="complementary" aria-label="Quick reserve">
           <div className="reserve-sticky-cta-meta">
-            <span className="reserve-sticky-cta-size">{selectedSizeLabel || `US ${reserve.size}`}</span>
-            <span className="reserve-sticky-cta-price">{selectedColorwayPriceLabel || "Select size"}</span>
+            <span className="reserve-sticky-cta-size">{selectedSizeLabel || "Select size"}</span>
+            <span className="reserve-sticky-cta-price">{selectedColorwayPriceLabel || "Price to be confirmed"}</span>
           </div>
           <button
             type="button"

@@ -1,17 +1,22 @@
 package com.solereax.inventory.web;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.solereax.inventory.inventory.ColorwayStandard;
 import com.solereax.inventory.inventory.Product;
+import com.solereax.inventory.inventory.ProductColorwayDetail;
 import com.solereax.inventory.inventory.ProductColorwayImage;
 import com.solereax.inventory.inventory.ProductRepository;
-import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,56 +29,68 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReservationSharePreviewController {
     private static final String DEFAULT_SHARE_DESCRIPTION = "Reserve authentic sneakers from top brands with updated colorways and size availability.";
     private static final String DEFAULT_PREVIEW_IMAGE = "/logo.png";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final MediaType HTML_UTF8 = new MediaType("text", "html", StandardCharsets.UTF_8);
 
     private final ProductRepository productRepository;
+    private final String publicBaseUrl;
 
-    public ReservationSharePreviewController(ProductRepository productRepository) {
+    public ReservationSharePreviewController(
+            ProductRepository productRepository,
+            @Value("${app.site.public-url:https://solereax.com}") String publicBaseUrl
+    ) {
         this.productRepository = productRepository;
+        URI uri = URI.create(publicBaseUrl.trim());
+        if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null
+                || uri.getFragment() != null || (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))) {
+            throw new IllegalArgumentException("app.site.public-url must be an HTTP(S) origin");
+        }
+        this.publicBaseUrl = publicBaseUrl.trim().replaceAll("/+$", "");
     }
 
     @GetMapping(value = {"/reserve/{productId}", "/reserve/{productId}/"}, produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> reservationPage(
             @PathVariable Long productId,
-            @RequestParam(value = "colorway", required = false) String colorway,
-            HttpServletRequest request
+            @RequestParam(value = "colorway", required = false) String colorway
     ) throws IOException {
         String html = readSpaIndex();
 
         Optional<Product> productOpt = productRepository.findActiveByIdWithColorwayImages(productId);
         if (productOpt.isEmpty()) {
-            productOpt = productRepository.findById(productId).filter(Product::isActive);
-        }
-        if (productOpt.isEmpty()) {
-            return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(html);
+            return ResponseEntity.status(404).header("X-Robots-Tag", "noindex").contentType(HTML_UTF8).body(html);
         }
 
         Product product = productOpt.get();
         String selectedColorway = normalizeColorway(colorway);
         String title = buildTitle(product);
-        String description = buildDescription(product);
-        String canonicalUrl = buildCanonicalUrl(request);
-        String imageUrl = toAbsoluteUrl(request, resolveImageUrl(product, selectedColorway));
+        String descriptionColorway = selectedColorway != null ? selectedColorway : normalizeColorway(product.getMainColor());
+        String description = buildDescription(product, descriptionColorway);
+        String canonicalUrl = publicBaseUrl + "/reserve/" + productId;
+        String shareUrl = selectedColorway == null ? canonicalUrl
+                : canonicalUrl + "?colorway=" + URLEncoder.encode(selectedColorway, StandardCharsets.UTF_8);
+        String imagePath = resolveImageUrl(product, selectedColorway);
+        String imageUrl = toAbsoluteUrl(imagePath);
 
         String updated = html;
         updated = replaceTag(updated, "<title>Sole Reax PH | Official Site</title>", "<title>" + escapeHtml(title) + "</title>");
         updated = replaceMetaContent(updated, "name", "description", description);
         updated = replaceLinkHref(updated, "canonical", canonicalUrl);
 
-         updated = replaceMetaContent(updated, "property", "og:title", title);
-         updated = replaceMetaContent(updated, "property", "og:description", description);
-         updated = replaceMetaContent(updated, "property", "og:url", canonicalUrl);
-         updated = replaceMetaContent(updated, "property", "og:image", imageUrl);
-         updated = replaceMetaContent(updated, "property", "og:image:width", "1200");
-         updated = replaceMetaContent(updated, "property", "og:image:height", "630");
-         updated = replaceMetaContent(updated, "property", "og:image:type", "image/png");
+        updated = replaceMetaContent(updated, "property", "og:type", "product");
+        updated = replaceMetaContent(updated, "property", "og:title", title);
+        updated = replaceMetaContent(updated, "property", "og:description", description);
+        updated = replaceMetaContent(updated, "property", "og:url", shareUrl);
+        updated = replaceMetaContent(updated, "property", "og:image", imageUrl);
+        updated = removeMeta(updated, "og:image:width");
+        updated = removeMeta(updated, "og:image:height");
+        updated = removeMeta(updated, "og:image:type");
+        updated = replaceMetaContent(updated, "name", "twitter:title", title);
+        updated = replaceMetaContent(updated, "name", "twitter:description", description);
+        updated = replaceMetaContent(updated, "name", "twitter:image", imageUrl);
+        updated = addProductJsonLd(updated, product, description, canonicalUrl, imageUrl, !DEFAULT_PREVIEW_IMAGE.equals(imagePath));
 
-         updated = replaceMetaContent(updated, "name", "twitter:title", title);
-         updated = replaceMetaContent(updated, "name", "twitter:description", description);
-         updated = replaceMetaContent(updated, "name", "twitter:image", imageUrl);
-
-        updated = replaceOrganizationJsonLd(updated, canonicalUrl, imageUrl);
-
-        return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(updated);
+        return ResponseEntity.ok().contentType(HTML_UTF8).body(updated);
     }
 
     private String readSpaIndex() throws IOException {
@@ -92,142 +109,80 @@ public class ReservationSharePreviewController {
         return name + " | Sole Reax PH";
     }
 
-    private String buildDescription(Product product) {
-        String description = safe(product.getDescription());
+    private String buildDescription(Product product, String selectedColorway) {
+        String description = "";
+        if (selectedColorway != null) {
+            for (ProductColorwayDetail detail : product.getColorwayDetails()) {
+                if (selectedColorway.equals(normalizeColorway(detail.getColorway()))) {
+                    description = safe(detail.getDescription());
+                    break;
+                }
+            }
+        }
+        if (description.isBlank()) description = safe(product.getDescription());
         if (!description.isBlank()) {
-            return description;
+            return description.replaceAll("\\s+", " ");
         }
         String brand = safe(product.getBrand());
         String name = safe(product.getName());
         if (!brand.isBlank()) {
             return "Reserve " + name + " by " + brand + " on Sole Reax PH.";
         }
+        if (!name.isBlank()) return "Reserve " + name + " on Sole Reax PH.";
         return DEFAULT_SHARE_DESCRIPTION;
     }
 
     private String resolveImageUrl(Product product, String selectedColorway) {
-        if (selectedColorway != null) {
+        String preferredColorway = selectedColorway != null ? selectedColorway : normalizeColorway(product.getMainColor());
+        if (preferredColorway != null) {
             for (ProductColorwayImage entry : product.getColorwayImages()) {
                 String normalized = normalizeColorway(entry.getColorway());
-                if (selectedColorway.equals(normalized)) {
-                    return entry.getImageUrl();
+                if (preferredColorway.equals(normalized) && isUsableImage(entry.getImageUrl())) {
+                    return safe(entry.getImageUrl());
                 }
             }
         }
 
+        if (selectedColorway != null) {
+            return isUsableImage(product.getImageUrl()) ? safe(product.getImageUrl()) : DEFAULT_PREVIEW_IMAGE;
+        }
+
         String defaultColorway = "DEFAULT";
         for (ProductColorwayImage entry : product.getColorwayImages()) {
-            if (defaultColorway.equals(normalizeColorway(entry.getColorway()))) {
-                return entry.getImageUrl();
+            if (defaultColorway.equals(normalizeColorway(entry.getColorway())) && isUsableImage(entry.getImageUrl())) {
+                return safe(entry.getImageUrl());
             }
         }
 
         String productImage = safe(product.getImageUrl());
-        if (!productImage.isBlank() && !productImage.contains("via.placeholder")) {
+        if (isUsableImage(productImage)) {
             return productImage;
+        }
+
+        for (ProductColorwayImage entry : product.getColorwayImages()) {
+            if (isUsableImage(entry.getImageUrl())) return safe(entry.getImageUrl());
         }
 
         return DEFAULT_PREVIEW_IMAGE;
     }
 
-    private String buildCanonicalUrl(HttpServletRequest request) {
-        StringBuilder url = new StringBuilder(baseUrl(request));
-        url.append(request.getRequestURI());
-        if (request.getQueryString() != null && !request.getQueryString().isBlank()) {
-            url.append("?").append(request.getQueryString());
-        }
-        return url.toString();
-    }
-
-    private String baseUrl(HttpServletRequest request) {
-        String scheme = firstHeaderValue(request.getHeader("X-Forwarded-Proto"));
-        boolean hasForwardedScheme = !scheme.isBlank();
-        if (scheme.isBlank()) {
-            scheme = request.getScheme();
-        }
-        if ("http".equalsIgnoreCase(scheme)) {
-            scheme = "https";
-        }
-
-        String host = firstHeaderValue(request.getHeader("X-Forwarded-Host"));
-        if (host.isBlank()) {
-            host = firstHeaderValue(request.getHeader("Host"));
-        }
-        if (host.isBlank()) {
-            host = request.getServerName();
-        }
-        host = stripPort(host);
-
-        String forwardedPort = firstHeaderValue(request.getHeader("X-Forwarded-Port"));
-        int port = parsePort(forwardedPort);
-        if (port <= 0) {
-            port = request.getServerPort();
-        }
-
-        // Common proxy setup: app sees http:80 while public URL is https:443.
-        if (hasForwardedScheme && forwardedPort.isBlank()) {
-            if ("https".equalsIgnoreCase(scheme) && port == 80) {
-                port = 443;
-            } else if ("http".equalsIgnoreCase(scheme) && port == 443) {
-                port = 80;
-            }
-        }
-
-        boolean defaultPort = ("http".equalsIgnoreCase(scheme) && port == 80)
-                || ("https".equalsIgnoreCase(scheme) && port == 443);
-
-        if (defaultPort) {
-            return scheme + "://" + host;
-        }
-        return scheme + "://" + host + ":" + port;
-    }
-
-    private String firstHeaderValue(String headerValue) {
-        if (headerValue == null || headerValue.isBlank()) {
-            return "";
-        }
-        return headerValue.split(",")[0].trim();
-    }
-
-    private int parsePort(String rawPort) {
-        if (rawPort == null || rawPort.isBlank()) {
-            return -1;
-        }
+    private boolean isUsableImage(String value) {
+        String image = safe(value);
+        if (image.isBlank() || image.contains("via.placeholder") || image.startsWith("//")) return false;
         try {
-            return Integer.parseInt(rawPort.trim());
-        } catch (NumberFormatException ex) {
-            return -1;
+            URI uri = URI.create(image);
+            return uri.isAbsolute()
+                    ? ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme())) && uri.getHost() != null
+                    : !image.startsWith("\\") && uri.getRawAuthority() == null;
+        } catch (IllegalArgumentException ex) {
+            return false;
         }
     }
 
-    private String stripPort(String host) {
-        String value = safe(host);
-        if (value.isBlank()) {
-            return value;
-        }
-        if (value.startsWith("[")) {
-            int closingBracket = value.indexOf(']');
-            if (closingBracket > 0) {
-                return value.substring(0, closingBracket + 1);
-            }
-            return value;
-        }
-        int colonIndex = value.lastIndexOf(':');
-        if (colonIndex > 0 && value.indexOf(':') == colonIndex) {
-            return value.substring(0, colonIndex);
-        }
-        return value;
-    }
-
-    private String toAbsoluteUrl(HttpServletRequest request, String value) {
-        if (value == null || value.isBlank()) {
-            return baseUrl(request) + DEFAULT_PREVIEW_IMAGE;
-        }
-        if (value.startsWith("http://") || value.startsWith("https://")) {
-            return value;
-        }
-        String normalized = value.startsWith("/") ? value : "/" + value;
-        return baseUrl(request) + normalized;
+    private String toAbsoluteUrl(String value) {
+        if (!isUsableImage(value)) return publicBaseUrl + DEFAULT_PREVIEW_IMAGE;
+        URI uri = URI.create(value);
+        return uri.isAbsolute() ? value : publicBaseUrl + (value.startsWith("/") ? value : "/" + value);
     }
 
     private String normalizeColorway(String raw) {
@@ -240,7 +195,7 @@ public class ReservationSharePreviewController {
         try {
             return ColorwayStandard.normalizeAndValidate(raw);
         } catch (IllegalArgumentException ignored) {
-            return raw.trim().toUpperCase(Locale.ROOT);
+            return null;
         }
     }
 
@@ -265,21 +220,26 @@ public class ReservationSharePreviewController {
         return matcher.replaceFirst(Matcher.quoteReplacement(replacement));
     }
 
-    private String replaceOrganizationJsonLd(String html, String url, String logo) {
-        String replacement = """
-                <script type=\"application/ld+json\">
-                  {
-                    \"@context\": \"https://schema.org\",
-                    \"@type\": \"Organization\",
-                    \"name\": \"Sole Reax Official\",
-                    \"url\": \"%s\",
-                    \"logo\": \"%s\"
-                  }
-                </script>
-                """.formatted(escapeJson(url), escapeJson(logo));
+    private String removeMeta(String html, String property) {
+        String regex = "\\s*<meta\\s+[^>]*property=\"" + Pattern.quote(property) + "\"[^>]*>";
+        return html.replaceFirst(regex, "");
+    }
 
-        String regex = "(?s)<script type=\\\"application/ld\\+json\\\">.*?</script>";
-        return html.replaceFirst(regex, Matcher.quoteReplacement(replacement.trim()));
+    private String addProductJsonLd(String html, Product product, String description, String url, String image, boolean hasProductImage) throws IOException {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("@context", "https://schema.org");
+        data.put("@type", "Product");
+        data.put("name", safe(product.getName()));
+        data.put("description", description);
+        data.put("url", url);
+        if (!safe(product.getBrand()).isBlank()) data.put("brand", Map.of("@type", "Brand", "name", safe(product.getBrand())));
+        if (hasProductImage) data.put("image", image);
+        String json = JSON.writeValueAsString(data).replace("<", "\\u003c").replace(">", "\\u003e")
+                .replace("&", "\\u0026").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+        String imageAlt = hasProductImage ? product.getName() : "Sole Reax PH logo";
+        String tags = "<meta property=\"og:image:alt\" content=\"" + escapeHtml(imageAlt) + "\" />\n"
+                + "<script type=\"application/ld+json\">" + json + "</script>\n";
+        return html.replace("</head>", tags + "</head>");
     }
 
     private String replaceTag(String html, String original, String replacement) {
@@ -299,8 +259,5 @@ public class ReservationSharePreviewController {
                 .replace("'", "&#39;");
     }
 
-    private String escapeJson(String value) {
-        return safe(value).replace("\\", "\\\\").replace("\"", "\\\"");
-    }
 }
 

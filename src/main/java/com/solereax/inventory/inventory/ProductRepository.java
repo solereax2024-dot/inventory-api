@@ -48,6 +48,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
             select distinct p from Product p
             left join fetch p.colorwayImages c
+            left join fetch p.colorwayDetails d
             where p.id = :id and p.active = true
             """)
     Optional<Product> findActiveByIdWithColorwayImages(@Param("id") Long id);

@@ -191,11 +191,16 @@ export default function ProductCard({
   const saleStartLabel = isUpcomingSale
     ? `${saleCampaignName || "Upcoming sale"} · ${formatSaleStartLabel(primarySalePromotion?.startsAt)} · ${upcomingCountdown.label || "Coming soon"}`
     : "";
+  const reserveParams = new URLSearchParams();
+  if (selectedColorway) reserveParams.set("colorway", selectedColorway);
+  const reserveQuery = reserveParams.toString();
+  const reserveHref = `/reserve/${encodeURIComponent(String(product.id))}${reserveQuery ? `?${reserveQuery}` : ""}`;
 
   return (
     <article className={`card product-card${showSaleBadge && primarySalePromotion ? " is-sale-product-card" : ""}${isUpcomingSale ? " is-sale-coming-soon-product-card" : ""}`}>
-      <button
-        type="button"
+      <a
+        href={reserveHref}
+        aria-label={`View ${product.name}`}
         className="product-image-wrap product-image-button"
         onMouseEnter={() => {
           if (!autoCycleColorways) return;
@@ -216,7 +221,9 @@ export default function ProductCard({
         }}
         onPointerUp={() => scheduleResume(1100)}
         onPointerCancel={() => scheduleResume(820)}
-        onClick={() => {
+        onClick={(event) => {
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
           scheduleResume(1200);
           onReserveClick(product.id, selectedColorway);
         }}
@@ -257,7 +264,7 @@ export default function ProductCard({
             </div>
           );
         })()}
-      </button>
+      </a>
       <div className="product-card-footer">
         {isLegacyMetaLayout ? (
           <>

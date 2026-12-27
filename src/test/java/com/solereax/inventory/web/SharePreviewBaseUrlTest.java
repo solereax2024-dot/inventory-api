@@ -2,6 +2,7 @@ package com.solereax.inventory.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -24,17 +25,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 class SharePreviewBaseUrlTest {
 
     @Test
-    void reservationBaseUrl_usesHttpsWithoutPort80_whenBehindProxy() {
-        ReservationSharePreviewController controller = new ReservationSharePreviewController(mock(ProductRepository.class));
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setScheme("http");
-        request.setServerName("solereax.com");
-        request.setServerPort(80);
-        request.addHeader("X-Forwarded-Proto", "https");
-
-        String baseUrl = ReflectionTestUtils.invokeMethod(controller, "baseUrl", request);
-
-        assertEquals("https://solereax.com", baseUrl);
+    void reservationPreviewRejectsInvalidPublicOrigin() {
+        assertThrows(IllegalArgumentException.class, () ->
+                new ReservationSharePreviewController(mock(ProductRepository.class), "https://evil.example/path"));
     }
 
     @Test
@@ -110,9 +103,9 @@ class SharePreviewBaseUrlTest {
     }
 
     @Test
-    void reservationPage_usesAbsolutePreviewImageAndCanonicalUrl_whenBehindProxy() throws IOException {
+    void reservationPage_usesAbsolutePreviewImageAndCanonicalUrl() throws IOException {
         ProductRepository productRepository = mock(ProductRepository.class);
-        ReservationSharePreviewController controller = new ReservationSharePreviewController(productRepository);
+        ReservationSharePreviewController controller = new ReservationSharePreviewController(productRepository, "https://solereax.com");
 
         Product product = new Product();
         product.setId(123L);
@@ -129,20 +122,13 @@ class SharePreviewBaseUrlTest {
 
         when(productRepository.findActiveByIdWithColorwayImages(123L)).thenReturn(Optional.of(product));
 
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/reserve/123");
-        request.setScheme("http");
-        request.setServerName("solereax.com");
-        request.setServerPort(80);
-        request.setQueryString("colorway=BLACK/WHITE");
-        request.addParameter("colorway", "BLACK/WHITE");
-        request.addHeader("X-Forwarded-Proto", "https");
-
-        ResponseEntity<String> response = controller.reservationPage(123L, "BLACK/WHITE", request);
+        ResponseEntity<String> response = controller.reservationPage(123L, "BLACK/WHITE");
         String body = response.getBody();
         assertNotNull(body);
 
         assertTrue(body.contains("<title>Air Max 1 - Nike | Sole Reax PH</title>"));
-        assertTrue(body.contains("property=\"og:url\" content=\"https://solereax.com/reserve/123?colorway=BLACK/WHITE\""));
+        assertTrue(body.contains("<link rel=\"canonical\" href=\"https://solereax.com/reserve/123\" />"));
+        assertTrue(body.contains("property=\"og:url\" content=\"https://solereax.com/reserve/123?colorway=BLACK%2FWHITE\""));
         assertTrue(body.contains("property=\"og:image\" content=\"https://solereax.com/uploads/products/air-max-1-black-white.webp\""));
         assertTrue(body.contains("name=\"twitter:image\" content=\"https://solereax.com/uploads/products/air-max-1-black-white.webp\""));
     }

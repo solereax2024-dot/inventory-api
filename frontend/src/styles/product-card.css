@@ -519,6 +519,7 @@ body.theme-dark .product-sale-caption {
   background: transparent;
   display: block;
   cursor: pointer;
+  text-decoration: none;
   margin-top: 0;
   box-shadow: none;
   position: relative;
