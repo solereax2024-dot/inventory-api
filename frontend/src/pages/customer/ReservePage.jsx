@@ -16,7 +16,6 @@ import { getProductColorways } from "../../utils/productFormHelpers";
 import { rankRelatedProducts, relatedCatalogPaths } from "../../utils/relatedProducts";
 import { ProductCard } from "../../components/catalog";
 import ReserveSizeGrid from "../../components/catalog/ReserveSizeGrid";
-import ReserveSizeAvailabilityModal from "../../components/modals/customer/ReserveSizeAvailabilityModal";
 import {
   ReserveConfirmModal,
   ReserveSizeGuideModal,
@@ -68,7 +67,6 @@ export default function ReservePage() {
     reset: resetMobileSection
   } = useToggleState("");
   const [entryColorway, setEntryColorway] = useState("");
-  const [pendingSize, setPendingSize] = useState(null);
   const [reserve, setReserve] = useState({
     customerName: "",
     customerContact: "",
@@ -229,11 +227,6 @@ export default function ReservePage() {
     () => sizeSections.find((section) => section.key === activeSizeGroup) || sizeSections[0] || null,
     [sizeSections, activeSizeGroup]
   );
-  const pendingSizeRow = pendingSize?.productId === product?.id
-    && pendingSize?.colorway === reserve.colorway
-    && pendingSize?.sizeGroup === activeSizeGroup
-    ? (activeSizeSection?.rows || []).find((row) => row.baseSize === pendingSize.baseSize)
-    : null;
   const selectedSizeLabel = useMemo(
     () => formatSelectedSizeLabel(reserve.size, activeSizeGroup, selectedDepartment),
     [reserve.size, activeSizeGroup, selectedDepartment]
@@ -500,18 +493,12 @@ export default function ReservePage() {
   }, [product?.id, product?.name, product?.brand, reserve.colorway, promoAppliedTotal]);
 
   const selectReserveSize = (baseSize, sizeGroup) => {
-    setPendingSize({ baseSize, sizeGroup, productId: product.id, colorway: reserve.colorway });
-  };
-
-  const confirmReserveSize = () => {
-    if (!pendingSizeRow) return;
     setReserve((prev) => ({
       ...prev,
-      size: pendingSize.baseSize,
-      sizeGroup: pendingSize.sizeGroup
+      size: baseSize,
+      sizeGroup
     }));
     setHasConfirmedQuantity(false);
-    setPendingSize(null);
   };
   const sizeGuide = useMemo(() => getBrandSizeGuide(product?.brand), [product?.brand]);
   const sizeGuideSection = useMemo(
@@ -638,10 +625,6 @@ export default function ReservePage() {
      }));
      setHasConfirmedQuantity(false);
    }, [product?.id, colorways, selectableColorways]);
-
-  useEffect(() => {
-    setPendingSize(null);
-  }, [product?.id, reserve.colorway, activeSizeGroup]);
 
 
   useEffect(() => {
@@ -1512,14 +1495,6 @@ export default function ReservePage() {
         ) : null}
       </section>
 
-      {pendingSizeRow ? (
-        <ReserveSizeAvailabilityModal
-          sizeLabel={formatSelectedSizeLabel(pendingSize.baseSize, pendingSize.sizeGroup, selectedDepartment)}
-          available={pendingSizeRow.total > 0}
-          onConfirm={confirmReserveSize}
-          onCancel={() => setPendingSize(null)}
-        />
-      ) : null}
 
       <ReserveConfirmModal
         isOpen={isConfirmOpen}

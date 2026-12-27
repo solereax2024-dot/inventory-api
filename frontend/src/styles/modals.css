@@ -854,6 +854,27 @@ body.theme-dark .reserve-success-confirm-check {
   overflow-wrap: anywhere;
 }
 
+.reserve-size-review-status {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.reserve-size-review-status.is-available {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.reserve-size-review-status.is-preorder {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
 .reserve-review-promo summary {
   cursor: pointer;
   font-weight: 600;
@@ -866,6 +887,18 @@ body.theme-dark .reserve-success-confirm-check {
 
 body.theme-dark .reserve-review-block {
   border-color: var(--dark-border);
+}
+
+body.theme-dark .reserve-size-review-status.is-available {
+  color: #bbf7d0;
+  background: rgba(22, 101, 52, 0.22);
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+body.theme-dark .reserve-size-review-status.is-preorder {
+  color: #fde68a;
+  background: rgba(146, 64, 14, 0.22);
+  border-color: rgba(251, 191, 36, 0.35);
 }
 
 body.theme-dark .reserve-review-block span {

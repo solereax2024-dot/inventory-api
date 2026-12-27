@@ -77,6 +77,12 @@ export default function ReserveConfirmModal({
             {selectedSizePrice !== null ? <div><span>Unit price</span><strong>{selectedSizePriceLabel}</strong></div> : null}
           </div>
 
+          <p className={`reserve-size-review-status ${isSelectedSizePreOrder ? "is-preorder" : "is-available"}`} role="status" aria-live="polite">
+            {isSelectedSizePreOrder
+              ? "This size is currently out of stock and available for pre-order. Estimated arrival is around 2 weeks, subject to supplier availability."
+              : "Great news! This size is available and ready to reserve."}
+          </p>
+
           <div className="reserve-review-block" aria-label="Customer details">
             <div><span>Name</span><strong>{reserve.customerName.trim()}</strong></div>
             <div><span>Contact</span><strong>{reserve.customerContact.trim()}</strong></div>

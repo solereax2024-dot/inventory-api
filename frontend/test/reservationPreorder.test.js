@@ -14,7 +14,6 @@ const server = await createServer({
 after(() => server.close());
 
 const { default: ReserveSizeGrid } = await server.ssrLoadModule("/src/components/catalog/ReserveSizeGrid.jsx");
-const { default: ReserveSizeAvailabilityModal } = await server.ssrLoadModule("/src/components/modals/customer/ReserveSizeAvailabilityModal.jsx");
 const { default: ReserveConfirmModal } = await server.ssrLoadModule("/src/components/modals/customer/ReserveConfirmModal.jsx");
 const { default: ProductCard } = await server.ssrLoadModule("/src/components/catalog/ProductCard.jsx");
 const { buildSizeStateRows } = await server.ssrLoadModule("/src/utils/stock.js");
@@ -41,21 +40,38 @@ test("all sizes are selectable and the grid displays only size numbers", () => {
   assert.match(html, /aria-label="US 9"/);
 });
 
-test("availability dialog clearly distinguishes in-stock and pre-order choices", () => {
-  const props = { sizeLabel: "US 8", onConfirm() {}, onCancel() {} };
-  const available = renderToStaticMarkup(React.createElement(ReserveSizeAvailabilityModal, { ...props, available: true }));
-  assert.match(available, /Great news!/);
-  assert.match(available, /US 8/);
-  assert.match(available, /ready to reserve/);
-  assert.match(available, /Continue/);
-  assert.doesNotMatch(available, /2 weeks/);
+test("final reservation review shows available-size confirmation", () => {
+  const html = renderToStaticMarkup(React.createElement(ReserveConfirmModal, {
+    isOpen: true,
+    product: { name: "Shoe" },
+    reserve: { colorway: "BLACK", size: "8", quantity: 1, customerName: "Customer", customerContact: "123", mop: "GCASH", notes: "" },
+    isSelectedSizePreOrder: false,
+    selectedSizePrice: 2500,
+    selectedSizeLabel: "US 8",
+    CUSTOMER_MOP_OPTIONS: [],
+    estimatedReservationValue: 2500,
+    promoAppliedTotal: 2500
+  }));
+  assert.match(html, /Great news! This size is available and ready to reserve\./);
+  assert.match(html, /aria-label="Item details"/);
+  assert.doesNotMatch(html, /ReserveSizeAvailabilityModal|Choose another size/);
+});
 
-  const preorder = renderToStaticMarkup(React.createElement(ReserveSizeAvailabilityModal, { ...props, available: false }));
-  assert.match(preorder, /currently out of stock/);
-  assert.match(preorder, /2 weeks/);
-  assert.match(preorder, /subject to supplier availability/);
-  assert.match(preorder, /Yes, pre-order/);
-  assert.match(preorder, /Choose another size/);
+test("final reservation review explains pre-order availability and estimated arrival", () => {
+  const html = renderToStaticMarkup(React.createElement(ReserveConfirmModal, {
+    isOpen: true,
+    product: { name: "Shoe" },
+    reserve: { colorway: "BLACK", size: "8", quantity: 1, customerName: "Customer", customerContact: "123", mop: "GCASH", notes: "" },
+    isSelectedSizePreOrder: true,
+    selectedSizePrice: null,
+    selectedSizeLabel: "US 8",
+    CUSTOMER_MOP_OPTIONS: [],
+    estimatedReservationValue: null,
+    promoAppliedTotal: null
+  }));
+  assert.match(html, /This size is currently out of stock and available for pre-order\./);
+  assert.match(html, /Estimated arrival is around 2 weeks, subject to supplier availability\./);
+  assert.match(html, /Pre-Order Item/);
 });
 
 test("out-of-stock catalog cards do not show a pre-order badge", () => {
