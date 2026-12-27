@@ -37,8 +37,7 @@ import {
   NewAdminModal,
   NewProductNameModal,
   ProductActionModalShell,
-  StockSummaryModal,
-  QuickEditProductModal
+  StockSummaryModal
 } from "../../components/modals/admin";
 import AdminLoginSection from "./components/AdminLoginSection.jsx";
 import AdminProductsSection from "./components/AdminProductsSection.jsx";
@@ -176,9 +175,6 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
   const [isCreatingReservation, setIsCreatingReservation] = useState(false);
   const [manualReservationGuideItemIndex, setManualReservationGuideItemIndex] = useState(0);
   const [colorwayDeleteModal, setColorwayDeleteModal] = useState({ isOpen: false, productId: null, colorway: "" });
-  const [quickEditModal, setQuickEditModal] = useState({ isOpen: false, product: null });
-  const [quickEditForm, setQuickEditForm] = useState({ name: "", brand: "", oldColorway: "", newColorway: "" });
-  const [isQuickEditSubmitting, setIsQuickEditSubmitting] = useState(false);
   const [savedBrands, setSavedBrands] = useState([]);
   const [savedProductNames, setSavedProductNames] = useState([]);
   const [adminUsers, setAdminUsers] = useState([]);
@@ -871,52 +867,6 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
     }
     const confirmCode = Math.random().toString(36).substring(2, 8).toUpperCase();
     setDeleteModal({ isOpen: true, productId, confirmCode, userInput: "" });
-  };
-
-  const openQuickEditModal = (productId, product) => {
-    if (!product) return;
-    setQuickEditModal({ isOpen: true, product });
-    setQuickEditForm({
-      name: product.name || "",
-      brand: product.brand || "",
-      oldColorway: "",
-      newColorway: ""
-    });
-  };
-
-  const closeQuickEditModal = () => {
-    setQuickEditModal({ isOpen: false, product: null });
-    setQuickEditForm({ name: "", brand: "", oldColorway: "", newColorway: "" });
-  };
-
-  const submitQuickEdit = async () => {
-    if (!quickEditModal.product || !quickEditForm.name.trim()) {
-      setMessage("Product name cannot be empty.");
-      return;
-    }
-    setIsQuickEditSubmitting(true);
-    try {
-      const payload = {
-        name: quickEditForm.name.trim(),
-        brand: quickEditForm.brand || null,
-        oldColorway: quickEditForm.oldColorway || null,
-        newColorway: quickEditForm.newColorway || null
-      };
-      const updated = await apiRequest(
-        `/api/admin/products/${quickEditModal.product.id}/quick-edit`,
-        "PATCH",
-        payload,
-        token
-      );
-      mergeUpdatedProduct(updated);
-      closeQuickEditModal();
-      setSuccessModal({ isOpen: true, message: "Product updated successfully." });
-      await loadAdminData(token, adminRole);
-    } catch (err) {
-      setMessage(err.message);
-    } finally {
-      setIsQuickEditSubmitting(false);
-    }
   };
 
   const confirmDelete = async () => {
@@ -2500,7 +2450,6 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
           onEditProduct={openEditModal}
           onManageStock={openStockModal}
           onDeleteProduct={deleteProduct}
-          onQuickEdit={openQuickEditModal}
           onPageChange={setAdminPage}
         />
       ) : null}
@@ -3144,19 +3093,6 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
         isOpen={successModal.isOpen}
         message={successModal.message}
         onClose={() => setSuccessModal({ isOpen: false, message: "" })}
-      />
-      <QuickEditProductModal
-        isOpen={quickEditModal.isOpen}
-        onClose={closeQuickEditModal}
-        product={quickEditModal.product}
-        form={quickEditForm}
-        setForm={setQuickEditForm}
-        brandOptions={brandOptions}
-        colorwayOptions={quickEditModal.product ? getProductColorways(quickEditModal.product) : []}
-        onSubmit={submitQuickEdit}
-        isSubmitting={isQuickEditSubmitting}
-        onError={setMessage}
-        message={message}
       />
       {message || undoQueue.length > 0 ? (
         <div className="toast-banner">
