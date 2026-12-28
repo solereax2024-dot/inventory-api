@@ -96,7 +96,6 @@ export default function HomePage({ onCatalogNavChange = () => {} }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [heroIndex, setHeroIndex] = useState(0);
-  const [carouselPaused, setCarouselPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [isMobile, setIsMobile] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 680px)").matches);
 
@@ -121,10 +120,10 @@ export default function HomePage({ onCatalogNavChange = () => {} }) {
   }, []);
 
   useEffect(() => {
-    if (!settings.heroVisible || heroImages.length < 2 || carouselPaused || reducedMotion) return undefined;
+    if (!settings.heroVisible || heroImages.length < 2 || reducedMotion) return undefined;
     const timer = window.setInterval(() => setHeroIndex((index) => (index + 1) % heroImages.length), 5000);
     return () => window.clearInterval(timer);
-  }, [settings.heroVisible, heroImages.length, carouselPaused, reducedMotion]);
+  }, [settings.heroVisible, heroImages.length, reducedMotion]);
 
   useEffect(() => {
     let cancelled = false;
@@ -198,14 +197,6 @@ export default function HomePage({ onCatalogNavChange = () => {} }) {
               ? <a className="home-hero-button" href={settings.heroButtonUrl} target="_blank" rel="noreferrer">{settings.heroButtonLabel}<span aria-hidden="true">→</span></a>
               : <Link className="home-hero-button" to={settings.heroButtonUrl || "/collections"}>{settings.heroButtonLabel}<span aria-hidden="true">→</span></Link>) : null}
           </div>
-          {heroImages.length > 1 ? (
-            <div className="home-hero-controls" aria-label="Banner controls">
-              <button type="button" onClick={() => { setHeroIndex((currentHeroIndex - 1 + heroImages.length) % heroImages.length); setCarouselPaused(true); }} aria-label="Previous banner">‹</button>
-              <span aria-live={carouselPaused || reducedMotion ? "polite" : "off"}>{currentHeroIndex + 1} / {heroImages.length}</span>
-              <button type="button" onClick={() => { setHeroIndex((currentHeroIndex + 1) % heroImages.length); setCarouselPaused(true); }} aria-label="Next banner">›</button>
-              {!reducedMotion ? <button type="button" onClick={() => setCarouselPaused((paused) => !paused)} aria-label={carouselPaused ? "Play banner rotation" : "Pause banner rotation"}>{carouselPaused ? "Play" : "Pause"}</button> : null}
-            </div>
-          ) : null}
         </section>
       ) : null}
 

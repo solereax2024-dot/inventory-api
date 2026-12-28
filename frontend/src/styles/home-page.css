@@ -41,10 +41,6 @@
   padding: clamp(32px, 7vw, 92px);
 }
 
-.home-hero-controls { position: absolute; right: 24px; bottom: 20px; display: flex; align-items: center; gap: 8px; padding: 5px; border-radius: 8px; background: rgba(0, 0, 0, .65); font-size: .85rem; }
-.home-hero-controls button { width: auto; min-width: 36px; min-height: 36px; margin: 0; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, .6); border-radius: 5px; background: transparent; color: #fff; cursor: pointer; }
-.home-hero-controls button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-
 .home-hero-eyebrow,
 .home-section-eyebrow {
   display: block;
@@ -145,8 +141,6 @@
   .home-hero { min-height: 420px; border-radius: 15px; }
   .home-hero-shade { background: linear-gradient(0deg, rgba(10, 10, 10, .8), rgba(10, 10, 10, .12)); }
   .home-hero-copy { align-self: end; padding: 28px 22px; }
-  .home-hero:has(.home-hero-controls) .home-hero-copy { padding-bottom: 82px; }
-  .home-hero-controls { right: 16px; bottom: 16px; }
   .home-hero h1 { font-size: clamp(2.4rem, 12vw, 4rem); }
   .home-hero-copy p { margin: 14px 0 20px; font-size: 1rem; }
   .home-section-heading { align-items: center; margin-bottom: 14px; }
