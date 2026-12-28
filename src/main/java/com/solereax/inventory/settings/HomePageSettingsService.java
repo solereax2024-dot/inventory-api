@@ -42,7 +42,10 @@ public class HomePageSettingsService {
         settings.setId(SETTINGS_ID);
         settings.setHeroTitle(trimToEmpty(request.heroTitle()));
         settings.setHeroSubtitle(trimToEmpty(request.heroSubtitle()));
-        settings.setHeroImageUrl(trimToEmpty(request.heroImageUrl()));
+        List<String> imageUrls = normalizeImageUrls(request.heroImageUrls() == null
+                ? List.of(trimToEmpty(request.heroImageUrl())) : request.heroImageUrls());
+        settings.setHeroImageUrls(String.join("\n", imageUrls));
+        settings.setHeroImageUrl(imageUrls.isEmpty() ? "" : imageUrls.get(0));
         settings.setHeroButtonLabel(trimToEmpty(request.heroButtonLabel()));
         settings.setHeroButtonUrl(normalizeButtonUrl(request.heroButtonUrl()));
         settings.setHeroVisible(request.heroVisible());
@@ -103,8 +106,34 @@ public class HomePageSettingsService {
                 settings.getFeaturedTitle(),
                 parseProductIds(settings.getFeaturedProductIds()),
                 settings.isFeaturedVisible(),
-                settings.getUpdatedAt()
+                settings.getUpdatedAt(),
+                parseImageUrls(settings)
         );
+    }
+
+    private List<String> normalizeImageUrls(List<String> urls) {
+        if (urls.size() > 10) {
+            throw new IllegalArgumentException("Choose no more than 10 homepage images.");
+        }
+        List<String> result = new ArrayList<>();
+        for (String value : urls) {
+            String url = trimToEmpty(value);
+            if (url.isEmpty()) continue;
+            if (url.length() > 500 || url.contains("\n") || url.contains("\r")) {
+                throw new IllegalArgumentException("Invalid homepage image URL.");
+            }
+            result.add(url);
+        }
+        return result;
+    }
+
+    private List<String> parseImageUrls(HomePageSettings settings) {
+        String urls = settings.getHeroImageUrls();
+        if (urls == null || urls.isBlank()) {
+            String legacy = trimToEmpty(settings.getHeroImageUrl());
+            return legacy.isEmpty() ? List.of() : List.of(legacy);
+        }
+        return urls.lines().filter(line -> !line.isBlank()).toList();
     }
 
     private List<Long> parseProductIds(String value) {

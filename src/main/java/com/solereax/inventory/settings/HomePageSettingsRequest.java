@@ -15,6 +15,7 @@ public record HomePageSettingsRequest(
         boolean newArrivalsVisible,
         @Size(max = 120) String featuredTitle,
         @Size(max = 12) List<Long> featuredProductIds,
-        boolean featuredVisible
+        boolean featuredVisible,
+        @Size(max = 10) List<@Size(max = 500) String> heroImageUrls
 ) {
 }

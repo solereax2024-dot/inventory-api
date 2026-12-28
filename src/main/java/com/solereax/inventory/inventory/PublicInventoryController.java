@@ -1,5 +1,6 @@
 package com.solereax.inventory.inventory;
 
+import com.solereax.inventory.inventory.dto.PublicCatalogProductResponse;
 import com.solereax.inventory.inventory.dto.PublicProductResponse;
 import java.util.List;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +26,11 @@ public class PublicInventoryController {
     @GetMapping("/by-ids")
     public List<PublicProductResponse> listProductsByIds(@RequestParam("ids") List<Long> ids) {
         return inventoryService.listPublicProductsByIds(ids);
+    }
+
+    @GetMapping("/catalog-by-ids")
+    public List<PublicCatalogProductResponse> listCatalogProductsByIds(@RequestParam("ids") List<Long> ids) {
+        return inventoryService.listPublicCatalogProductsByIds(ids);
     }
 
     @GetMapping("/{id}")

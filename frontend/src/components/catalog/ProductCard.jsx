@@ -27,6 +27,7 @@ export default function ProductCard({
   initialColorway,
   showSaleBadge = true,
   metaLayout = "line",
+  showColorwayName = false,
   autoCycleColorways = false,
   autoCycleOffsetMs = 0,
   autoCycleIntervalMs = 2200,
@@ -272,6 +273,7 @@ export default function ProductCard({
               <small className="brand">{product.brand || ""}</small>
             </div>
             <h3>{product.name}</h3>
+            {showColorwayName && selectedColorway !== "DEFAULT" ? <small className="product-card-colorway">{selectedColorway}</small> : null}
             <div className={`product-price-row${priceLabel ? "" : " empty"}${priceLabel && salePriceLabel ? " product-price-row--sale" : ""}${priceLabel && upcomingSalePriceLabel ? " product-price-row--upcoming" : ""}`}>
               {priceLabel && salePriceLabel ? (
                 <>

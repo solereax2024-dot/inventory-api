@@ -3405,9 +3405,14 @@ body.theme-dark .reservation-delete-btn {
 .homepage-toggle { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: .88rem; font-weight: 650; }
 .homepage-toggle input, .homepage-product-option input { width: auto; margin: 0; }
 .homepage-hero-editor-grid { display: grid; grid-template-columns: minmax(220px, .75fr) minmax(0, 1.5fr); gap: 20px; }
-.homepage-hero-preview { display: grid; align-content: start; gap: 10px; }
-.homepage-hero-preview > img, .homepage-hero-preview > div { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; object-fit: cover; }
-.homepage-hero-preview > div { display: grid; place-content: center; justify-items: center; gap: 8px; border: 1px dashed var(--border-strong); color: var(--text-muted); background: var(--surface-2); }
+.homepage-hero-gallery { display: grid; align-content: start; gap: 10px; }
+.homepage-hero-gallery-item { min-width: 0; }
+.homepage-hero-gallery-item img, .homepage-hero-empty { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; object-fit: cover; }
+.homepage-hero-empty { display: grid; place-content: center; justify-items: center; gap: 8px; border: 1px dashed var(--border-strong); color: var(--text-muted); background: var(--surface-2); }
+.homepage-hero-gallery-actions { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
+.homepage-hero-gallery-actions span { flex: 1; font-size: .85rem; }
+.homepage-hero-gallery-actions button { width: auto; min-height: 32px; margin: 0; padding: 4px 8px; }
+.homepage-hero-gallery-actions button:disabled { opacity: .45; }
 .homepage-upload-button { position: relative; display: inline-flex; justify-content: center; align-items: center; min-height: 38px; overflow: hidden; cursor: pointer; }
 .homepage-upload-button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .homepage-editor-fields { display: grid; align-content: start; gap: 12px; }

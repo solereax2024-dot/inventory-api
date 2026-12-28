@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.solereax.inventory.inventory.dto.PublicCatalogPageResponse;
+import com.solereax.inventory.inventory.dto.PublicCatalogProductResponse;
 import com.solereax.inventory.promotion.PromotionRepository;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,24 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 class InventoryCatalogOrderingTest {
+    @Test
+    void selectedCatalogProductsKeepOrderAndIncludeColorways() {
+        ProductRepository products = mock(ProductRepository.class);
+        InventoryService service = new InventoryService(products, mock(ProductViewSessionRepository.class),
+                mock(ProductStockRepository.class), mock(StockMovementRepository.class), mock(PromotionRepository.class));
+        Product first = product(1L, "First", 1);
+        addStock(first, "WHITE", 2);
+        Product second = product(2L, "Second", 1);
+        Product inactive = product(3L, "Inactive", 1);
+        inactive.setActive(false);
+        when(products.findAllById(any())).thenReturn(List.of(first, inactive, second));
+
+        List<PublicCatalogProductResponse> result = service.listPublicCatalogProductsByIds(List.of(2L, 3L, 1L, 2L, 99L));
+        assertThat(result).extracting(PublicCatalogProductResponse::id).containsExactly(2L, 1L);
+        assertThat(result.get(1).colorways()).contains("BLACK", "WHITE");
+        assertThat(result.get(1).colorwayDetails()).containsKeys("BLACK", "WHITE");
+    }
+
     @Test
     void availableColorwaysComeFirstAcrossCandidateBatches() {
         ProductRepository products = mock(ProductRepository.class);

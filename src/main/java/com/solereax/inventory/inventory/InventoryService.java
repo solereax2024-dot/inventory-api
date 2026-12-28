@@ -115,6 +115,30 @@ public class InventoryService {
     }
 
     @Transactional(readOnly = true)
+    public List<PublicCatalogProductResponse> listPublicCatalogProductsByIds(List<Long> productIds) {
+        if (productIds == null || productIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> orderedIds = productIds.stream()
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .limit(MAX_PUBLIC_PRODUCTS_BY_IDS)
+                .toList();
+        if (orderedIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Product> products = loadActiveProductsPreservingOrder(orderedIds);
+        if (products.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Promotion> promotions = loadVisibleSalePromotions();
+        Map<Long, Long> viewCounts = mapViewCountByProductId(products);
+        return products.stream()
+                .map(product -> toCatalogResponse(product, viewCounts.getOrDefault(product.getId(), 0L), promotions))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public PublicCatalogPageResponse listPublicCatalog(
             String brand,
             String department,

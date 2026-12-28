@@ -6,6 +6,7 @@ const DEFAULT_SETTINGS = {
   heroTitle: "",
   heroSubtitle: "",
   heroImageUrl: "",
+  heroImageUrls: [],
   heroButtonLabel: "Shop now",
   heroButtonUrl: "/collections",
   heroVisible: false,
@@ -20,6 +21,7 @@ const DEFAULT_SETTINGS = {
 const normalizeSettings = (value) => ({
   ...DEFAULT_SETTINGS,
   ...(value || {}),
+  heroImageUrls: Array.isArray(value?.heroImageUrls) ? value.heroImageUrls.filter(Boolean) : (value?.heroImageUrl ? [value.heroImageUrl] : []),
   newArrivalProductIds: Array.isArray(value?.newArrivalProductIds) ? value.newArrivalProductIds.map(Number) : [],
   featuredProductIds: Array.isArray(value?.featuredProductIds) ? value.featuredProductIds.map(Number) : [],
 });
@@ -106,18 +108,44 @@ export default function HomePageSettingsSection({ token, products, onError = () 
   };
 
   const handleHeroImage = async (event) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files || []);
     event.target.value = "";
-    if (!file) return;
+    if (!files.length) return;
+    if (files.length + settings.heroImageUrls.length > 10) {
+      onError("You can add up to 10 homepage images.");
+      return;
+    }
     setIsUploading(true);
     try {
-      const data = await uploadImage("/api/admin/media/homepage-hero", file, token);
-      change("heroImageUrl", data.url || "");
-    } catch (error) {
-      onError(error.message || "Unable to upload the homepage image.");
+      for (const file of files) {
+        try {
+          const data = await uploadImage("/api/admin/media/homepage-hero", file, token);
+          if (!data.url) throw new Error("Upload returned no image URL.");
+          setSettings((current) => {
+            const heroImageUrls = [...current.heroImageUrls, data.url];
+            return { ...current, heroImageUrls, heroImageUrl: heroImageUrls[0] };
+          });
+          setIsDirty(true);
+        } catch (error) {
+          onError(`${file.name}: ${error.message || "Unable to upload image."}`);
+        }
+      }
     } finally {
       setIsUploading(false);
     }
+  };
+
+  const updateImages = (images) => {
+    setSettings((current) => ({ ...current, heroImageUrls: images, heroImageUrl: images[0] || "" }));
+    setIsDirty(true);
+  };
+
+  const moveImage = (index, direction) => {
+    const next = index + direction;
+    if (next < 0 || next >= settings.heroImageUrls.length) return;
+    const images = [...settings.heroImageUrls];
+    [images[index], images[next]] = [images[next], images[index]];
+    updateImages(images);
   };
 
   const save = async () => {
@@ -157,11 +185,21 @@ export default function HomePageSettingsSection({ token, products, onError = () 
           <label className="homepage-toggle"><input type="checkbox" checked={settings.heroVisible} onChange={(event) => change("heroVisible", event.target.checked)} /> Show on homepage</label>
         </div>
         <div className="homepage-hero-editor-grid">
-          <div className="homepage-hero-preview">
-            {settings.heroImageUrl ? <img src={settings.heroImageUrl} alt="Homepage hero preview" /> : <div><ImagePlus size={28} /><span>Upload a hero image</span></div>}
+          <div className="homepage-hero-gallery">
+            {settings.heroImageUrls.length ? settings.heroImageUrls.map((url, index) => (
+              <div className="homepage-hero-gallery-item" key={`${url}-${index}`}>
+                <img src={url} alt={`Homepage banner ${index + 1}`} />
+                <div className="homepage-hero-gallery-actions">
+                  <span>Image {index + 1}</span>
+                  <button type="button" aria-label={`Move image ${index + 1} earlier`} disabled={isUploading || isSaving || index === 0} onClick={() => moveImage(index, -1)}>↑</button>
+                  <button type="button" aria-label={`Move image ${index + 1} later`} disabled={isUploading || isSaving || index === settings.heroImageUrls.length - 1} onClick={() => moveImage(index, 1)}>↓</button>
+                  <button type="button" disabled={isUploading || isSaving} onClick={() => updateImages(settings.heroImageUrls.filter((_, i) => i !== index))} aria-label={`Remove image ${index + 1}`}>Remove</button>
+                </div>
+              </div>
+            )) : <div className="homepage-hero-empty"><ImagePlus size={28} /><span>Upload hero images</span></div>}
             <label className="button-secondary homepage-upload-button">
-              {isUploading ? "Uploading…" : "Choose image"}
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={handleHeroImage} disabled={isUploading} />
+              {isUploading ? "Uploading…" : `Add images (${settings.heroImageUrls.length}/10)`}
+              <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={handleHeroImage} disabled={isUploading || isSaving || settings.heroImageUrls.length >= 10} />
             </label>
           </div>
           <div className="homepage-editor-fields">
@@ -173,12 +211,12 @@ export default function HomePageSettingsSection({ token, products, onError = () 
             </div>
           </div>
         </div>
-        <p className="field-hint">Images only for now. Recommended wide landscape image; max 25 MB before optimization.</p>
+        <p className="field-hint">Add up to 10 wide landscape images; max 25 MB each before optimization. Use the arrows to change their order, then save. Headline and button apply to every image.</p>
       </section>
 
       <section className="homepage-editor-card">
         <div className="homepage-editor-heading">
-          <div><h3>New Arrivals</h3><p>Manually select and order up to 12 active products.</p></div>
+          <div><h3>New Arrivals</h3><p>Manually select and order up to 12 active products. Each colorway appears as a separate card.</p></div>
           <label className="homepage-toggle"><input type="checkbox" checked={settings.newArrivalsVisible} onChange={(event) => change("newArrivalsVisible", event.target.checked)} /> Show section</label>
         </div>
         <label className="homepage-section-title-field">Section heading<input maxLength={120} value={settings.newArrivalsTitle} onChange={(event) => change("newArrivalsTitle", event.target.value)} /></label>
