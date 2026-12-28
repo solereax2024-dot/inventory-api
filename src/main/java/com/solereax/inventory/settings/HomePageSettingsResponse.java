@@ -18,6 +18,7 @@ public record HomePageSettingsResponse(
         boolean featuredVisible,
         Instant updatedAt,
         List<String> heroImageUrls,
-        List<HomePageProductSelection> newArrivalSelections
+        List<HomePageProductSelection> newArrivalSelections,
+        List<String> mobileHeroImageUrls
 ) {
 }

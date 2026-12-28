@@ -47,6 +47,9 @@ public class HomePageSettingsService {
                 ? List.of(trimToEmpty(request.heroImageUrl())) : request.heroImageUrls());
         settings.setHeroImageUrls(String.join("\n", imageUrls));
         settings.setHeroImageUrl(imageUrls.isEmpty() ? "" : imageUrls.get(0));
+        if (request.mobileHeroImageUrls() != null) {
+            settings.setMobileHeroImageUrls(String.join("\n", normalizeImageUrls(request.mobileHeroImageUrls())));
+        }
         settings.setHeroButtonLabel(trimToEmpty(request.heroButtonLabel()));
         settings.setHeroButtonUrl(normalizeButtonUrl(request.heroButtonUrl()));
         settings.setHeroVisible(request.heroVisible());
@@ -220,7 +223,8 @@ public class HomePageSettingsService {
                 settings.isFeaturedVisible(),
                 settings.getUpdatedAt(),
                 parseImageUrls(settings),
-                selections
+                selections,
+                parseMobileImageUrls(settings)
         );
     }
 
@@ -247,6 +251,11 @@ public class HomePageSettingsService {
             return legacy.isEmpty() ? List.of() : List.of(legacy);
         }
         return urls.lines().filter(line -> !line.isBlank()).toList();
+    }
+
+    private List<String> parseMobileImageUrls(HomePageSettings settings) {
+        String urls = settings.getMobileHeroImageUrls();
+        return urls == null || urls.isBlank() ? List.of() : urls.lines().filter(line -> !line.isBlank()).toList();
     }
 
     private List<Long> parseProductIds(String value) {

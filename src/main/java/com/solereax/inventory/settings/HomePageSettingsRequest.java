@@ -17,6 +17,7 @@ public record HomePageSettingsRequest(
         @Size(max = 12) List<Long> featuredProductIds,
         boolean featuredVisible,
         @Size(max = 10) List<@Size(max = 500) String> heroImageUrls,
-        @Size(max = 12) List<@jakarta.validation.Valid HomePageProductSelection> newArrivalSelections
+        @Size(max = 12) List<@jakarta.validation.Valid HomePageProductSelection> newArrivalSelections,
+        @Size(max = 10) List<@Size(max = 500) String> mobileHeroImageUrls
 ) {
 }

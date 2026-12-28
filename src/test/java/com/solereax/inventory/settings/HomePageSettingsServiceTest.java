@@ -25,7 +25,7 @@ class HomePageSettingsServiceTest {
 
         HomePageSettingsResponse saved = service.saveSettings(new HomePageSettingsRequest(
                 "Fresh finds", "This season's picks", "/uploads/homepage/hero.webp", "Explore", "/collections",
-                true, "New Arrivals", List.of(), true, "Featured Picks", List.of(), true, null, null
+                true, "New Arrivals", List.of(), true, "Featured Picks", List.of(), true, null, null, null
         ));
 
         assertEquals("Fresh finds", saved.heroTitle());
@@ -44,7 +44,7 @@ class HomePageSettingsServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.saveSettings(new HomePageSettingsRequest(
                 "", "", "", "", "javascript:alert(1)", false,
-                "New Arrivals", List.of(), false, "Featured Picks", List.of(), false, null, null
+                "New Arrivals", List.of(), false, "Featured Picks", List.of(), false, null, null, null
         )));
     }
 
@@ -61,7 +61,7 @@ class HomePageSettingsServiceTest {
         HomePageSettingsResponse saved = service.saveSettings(new HomePageSettingsRequest(
                 "", "", "/old.webp", "", "/collections", true,
                 "New Arrivals", List.of(), true, "Featured Picks", List.of(), true,
-                List.of("/second.webp", "/old.webp"), null
+                List.of("/second.webp", "/old.webp"), null, null
         ));
         assertEquals(List.of("/second.webp", "/old.webp"), saved.heroImageUrls());
         assertEquals("/second.webp", saved.heroImageUrl());
@@ -69,7 +69,7 @@ class HomePageSettingsServiceTest {
 
         HomePageSettingsResponse cleared = service.saveSettings(new HomePageSettingsRequest(
                 "", "", "/second.webp", "", "/collections", true,
-                "New Arrivals", List.of(), true, "Featured Picks", List.of(), true, List.of(), null
+                "New Arrivals", List.of(), true, "Featured Picks", List.of(), true, List.of(), null, null
         ));
         assertEquals(List.of(), cleared.heroImageUrls());
         assertEquals("", cleared.heroImageUrl());
@@ -82,7 +82,7 @@ class HomePageSettingsServiceTest {
         for (List<String> images : List.of(java.util.Collections.nCopies(11, "/image.webp"), List.of("/one\n/two"))) {
             assertThrows(IllegalArgumentException.class, () -> service.saveSettings(new HomePageSettingsRequest(
                     "", "", "", "", "/collections", true,
-                    "New Arrivals", List.of(), true, "Featured Picks", List.of(), true, images, null
+                    "New Arrivals", List.of(), true, "Featured Picks", List.of(), true, images, null, null
             )));
         }
     }
@@ -107,7 +107,7 @@ class HomePageSettingsServiceTest {
                 "", "", "", "", "/collections", true, "New Arrivals", List.of(42L), true,
                 "Featured Picks", List.of(), true, List.of(), List.of(
                         new HomePageProductSelection(42L, "GREY"), new HomePageProductSelection(42L, "BLACK")
-                )
+                ), null
         ));
 
         assertEquals(List.of(42L), saved.newArrivalProductIds());
@@ -124,7 +124,7 @@ class HomePageSettingsServiceTest {
         HomePageSettingsService service = new HomePageSettingsService(mock(HomePageSettingsRepository.class), productRepository);
         assertThrows(IllegalArgumentException.class, () -> service.saveSettings(new HomePageSettingsRequest(
                 "", "", "", "", "/collections", true, "New Arrivals", List.of(42L), true,
-                "Featured Picks", List.of(), true, List.of(), List.of(new HomePageProductSelection(42L, "WHITE"))
+                "Featured Picks", List.of(), true, List.of(), List.of(new HomePageProductSelection(42L, "WHITE")), null
         )));
     }
 
@@ -144,6 +144,32 @@ class HomePageSettingsServiceTest {
         HomePageSettingsResponse response = new HomePageSettingsService(settingsRepository, productRepository).getSettings();
 
         assertEquals(List.of(new HomePageProductSelection(42L, "BLACK")), response.newArrivalSelections());
+    }
+
+    @Test
+    void managesMobileImagesIndependentlyAndPreservesThemForLegacyClients() {
+        HomePageSettingsRepository repository = mock(HomePageSettingsRepository.class);
+        HomePageSettings settings = new HomePageSettings();
+        settings.setHeroImageUrl("/desktop.webp");
+        when(repository.findById((short) 1)).thenReturn(Optional.of(settings));
+        when(repository.save(any(HomePageSettings.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        HomePageSettingsService service = new HomePageSettingsService(repository, mock(ProductRepository.class));
+        assertEquals(List.of(), service.getSettings().mobileHeroImageUrls());
+        HomePageSettingsResponse saved = service.saveSettings(imageRequest(List.of("/mobile2.webp", "/mobile1.webp")));
+        assertEquals(List.of("/desktop.webp"), saved.heroImageUrls());
+        assertEquals(List.of("/mobile2.webp", "/mobile1.webp"), saved.mobileHeroImageUrls());
+        assertEquals(saved.mobileHeroImageUrls(), service.getSettings().mobileHeroImageUrls());
+        assertEquals(saved.mobileHeroImageUrls(), service.saveSettings(imageRequest(null)).mobileHeroImageUrls());
+        assertEquals(List.of(), service.saveSettings(imageRequest(List.of())).mobileHeroImageUrls());
+        assertEquals(List.of("/desktop.webp"), service.getSettings().heroImageUrls());
+        assertThrows(IllegalArgumentException.class, () -> service.saveSettings(imageRequest(java.util.Collections.nCopies(11, "/mobile.webp"))));
+        assertThrows(IllegalArgumentException.class, () -> service.saveSettings(imageRequest(List.of("/one\n/two"))));
+    }
+
+    private HomePageSettingsRequest imageRequest(List<String> mobileImages) {
+        return new HomePageSettingsRequest("", "", "/desktop.webp", "", "/collections", true,
+                "New Arrivals", List.of(), true, "Featured Picks", List.of(), true,
+                List.of("/desktop.webp"), List.of(), mobileImages);
     }
 
     private final ProductRepository productRepository = mock(ProductRepository.class);

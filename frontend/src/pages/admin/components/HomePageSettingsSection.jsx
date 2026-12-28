@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS = {
   heroSubtitle: "",
   heroImageUrl: "",
   heroImageUrls: [],
+  mobileHeroImageUrls: [],
   heroButtonLabel: "Shop now",
   heroButtonUrl: "/collections",
   heroVisible: false,
@@ -35,6 +36,7 @@ const normalizeSettings = (value, products = []) => ({
   ...DEFAULT_SETTINGS,
   ...(value || {}),
   heroImageUrls: Array.isArray(value?.heroImageUrls) ? value.heroImageUrls.filter(Boolean) : (value?.heroImageUrl ? [value.heroImageUrl] : []),
+  mobileHeroImageUrls: Array.isArray(value?.mobileHeroImageUrls) ? value.mobileHeroImageUrls.filter(Boolean) : [],
   newArrivalSelections: Array.isArray(value?.newArrivalSelections)
     ? value.newArrivalSelections.map((selection) => ({ productId: Number(selection.productId), colorway: normalizeColorwayValue(selection.colorway) }))
     : (Array.isArray(value?.newArrivalProductIds) ? value.newArrivalProductIds.map(Number).filter((productId) => products.some((candidate) => Number(candidate.id) === productId)).map((productId) => {
@@ -44,6 +46,36 @@ const normalizeSettings = (value, products = []) => ({
   newArrivalProductIds: Array.isArray(value?.newArrivalProductIds) ? value.newArrivalProductIds.map(Number) : [],
   featuredProductIds: Array.isArray(value?.featuredProductIds) ? value.featuredProductIds.map(Number) : [],
 });
+
+function HeroImageGallery({ label, images, isBusy, onUpload, onChange }) {
+  const move = (index, direction) => {
+    const next = index + direction;
+    if (next < 0 || next >= images.length) return;
+    const reordered = [...images];
+    [reordered[index], reordered[next]] = [reordered[next], reordered[index]];
+    onChange(reordered);
+  };
+  return (
+    <div className={`homepage-hero-gallery homepage-hero-gallery--${label.toLowerCase()}`}>
+      <h4>{label} images</h4>
+      {images.length ? images.map((url, index) => (
+        <div className="homepage-hero-gallery-item" key={`${url}-${index}`}>
+          <img src={url} alt={`${label} homepage banner ${index + 1}`} />
+          <div className="homepage-hero-gallery-actions">
+            <span>Image {index + 1}</span>
+            <button type="button" aria-label={`Move ${label} image ${index + 1} earlier`} disabled={isBusy || index === 0} onClick={() => move(index, -1)}>↑</button>
+            <button type="button" aria-label={`Move ${label} image ${index + 1} later`} disabled={isBusy || index === images.length - 1} onClick={() => move(index, 1)}>↓</button>
+            <button type="button" disabled={isBusy} onClick={() => onChange(images.filter((_, i) => i !== index))} aria-label={`Remove ${label} image ${index + 1}`}>Remove</button>
+          </div>
+        </div>
+      )) : <div className="homepage-hero-empty"><ImagePlus size={28} /><span>No {label.toLowerCase()} images</span></div>}
+      <label className="button-secondary homepage-upload-button">
+        {isBusy ? "Please wait…" : `Add ${label.toLowerCase()} images (${images.length}/10)`}
+        <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={onUpload} disabled={isBusy || images.length >= 10} />
+      </label>
+    </div>
+  );
+}
 
 function ProductPicker({ title, products, selectedSelections, selectedIds, onChange, colorwayMode = true }) {
   const selectionKey = (selection) => `${Number(selection.productId)}|${normalizeColorwayValue(selection.colorway)}`;
@@ -132,12 +164,12 @@ export default function HomePageSettingsSection({ token, products, onError = () 
     setIsDirty(true);
   };
 
-  const handleHeroImage = async (event) => {
+  const handleHeroImage = async (event, field) => {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
     if (!files.length) return;
-    if (files.length + settings.heroImageUrls.length > 10) {
-      onError("You can add up to 10 homepage images.");
+    if (files.length + settings[field].length > 10) {
+      onError("You can add up to 10 images per device.");
       return;
     }
     setIsUploading(true);
@@ -147,8 +179,8 @@ export default function HomePageSettingsSection({ token, products, onError = () 
           const data = await uploadImage("/api/admin/media/homepage-hero", file, token);
           if (!data.url) throw new Error("Upload returned no image URL.");
           setSettings((current) => {
-            const heroImageUrls = [...current.heroImageUrls, data.url];
-            return { ...current, heroImageUrls, heroImageUrl: heroImageUrls[0] };
+            const images = [...current[field], data.url];
+            return { ...current, [field]: images, ...(field === "heroImageUrls" ? { heroImageUrl: images[0] } : {}) };
           });
           setIsDirty(true);
         } catch (error) {
@@ -160,17 +192,9 @@ export default function HomePageSettingsSection({ token, products, onError = () 
     }
   };
 
-  const updateImages = (images) => {
-    setSettings((current) => ({ ...current, heroImageUrls: images, heroImageUrl: images[0] || "" }));
+  const updateImages = (field, images) => {
+    setSettings((current) => ({ ...current, [field]: images, ...(field === "heroImageUrls" ? { heroImageUrl: images[0] || "" } : {}) }));
     setIsDirty(true);
-  };
-
-  const moveImage = (index, direction) => {
-    const next = index + direction;
-    if (next < 0 || next >= settings.heroImageUrls.length) return;
-    const images = [...settings.heroImageUrls];
-    [images[index], images[next]] = [images[next], images[index]];
-    updateImages(images);
   };
 
   const save = async () => {
@@ -207,26 +231,13 @@ export default function HomePageSettingsSection({ token, products, onError = () 
 
       <section className="homepage-editor-card">
         <div className="homepage-editor-heading">
-          <div><h3>Hero banner</h3><p>Wide campaign image with a title and optional call-to-action.</p></div>
+          <div><h3>Hero banner</h3><p>Choose separate images for desktop and mobile, with a shared title and button.</p></div>
           <label className="homepage-toggle"><input type="checkbox" checked={settings.heroVisible} onChange={(event) => change("heroVisible", event.target.checked)} /> Show on homepage</label>
         </div>
         <div className="homepage-hero-editor-grid">
-          <div className="homepage-hero-gallery">
-            {settings.heroImageUrls.length ? settings.heroImageUrls.map((url, index) => (
-              <div className="homepage-hero-gallery-item" key={`${url}-${index}`}>
-                <img src={url} alt={`Homepage banner ${index + 1}`} />
-                <div className="homepage-hero-gallery-actions">
-                  <span>Image {index + 1}</span>
-                  <button type="button" aria-label={`Move image ${index + 1} earlier`} disabled={isUploading || isSaving || index === 0} onClick={() => moveImage(index, -1)}>↑</button>
-                  <button type="button" aria-label={`Move image ${index + 1} later`} disabled={isUploading || isSaving || index === settings.heroImageUrls.length - 1} onClick={() => moveImage(index, 1)}>↓</button>
-                  <button type="button" disabled={isUploading || isSaving} onClick={() => updateImages(settings.heroImageUrls.filter((_, i) => i !== index))} aria-label={`Remove image ${index + 1}`}>Remove</button>
-                </div>
-              </div>
-            )) : <div className="homepage-hero-empty"><ImagePlus size={28} /><span>Upload hero images</span></div>}
-            <label className="button-secondary homepage-upload-button">
-              {isUploading ? "Uploading…" : `Add images (${settings.heroImageUrls.length}/10)`}
-              <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={handleHeroImage} disabled={isUploading || isSaving || settings.heroImageUrls.length >= 10} />
-            </label>
+          <div className="homepage-hero-galleries">
+            <HeroImageGallery label="Desktop" images={settings.heroImageUrls} isBusy={isUploading || isSaving} onUpload={(event) => handleHeroImage(event, "heroImageUrls")} onChange={(images) => updateImages("heroImageUrls", images)} />
+            <HeroImageGallery label="Mobile" images={settings.mobileHeroImageUrls} isBusy={isUploading || isSaving} onUpload={(event) => handleHeroImage(event, "mobileHeroImageUrls")} onChange={(images) => updateImages("mobileHeroImageUrls", images)} />
           </div>
           <div className="homepage-editor-fields">
             <label>Headline<input maxLength={180} value={settings.heroTitle} onChange={(event) => change("heroTitle", event.target.value)} placeholder="Find your next favorite pair" /></label>
@@ -237,7 +248,7 @@ export default function HomePageSettingsSection({ token, products, onError = () 
             </div>
           </div>
         </div>
-        <p className="field-hint">Add up to 10 wide landscape images; max 25 MB each before optimization. Use the arrows to change their order, then save. Headline and button apply to every image.</p>
+        <p className="field-hint">Add up to 10 images per device, max 25 MB each before optimization. Desktop images are used on mobile if no mobile images are set. Use the arrows to reorder, then save. Headline and button apply to every image.</p>
       </section>
 
       <section className="homepage-editor-card">

@@ -4,6 +4,7 @@ import { ProductCard } from "../../components/catalog";
 import { apiRequest } from "../../utils/api";
 import { selectNewArrivalColorways } from "../../utils/homeNewArrivals";
 import { getPaginationItems } from "../../utils/pagination";
+import { getHomeHeroImages } from "../../utils/homeHeroImages";
 import { trackMetaEvent } from "../../utils/tracking";
 import "../../styles/home-page.css";
 
@@ -13,6 +14,7 @@ const EMPTY_SETTINGS = {
   heroSubtitle: "",
   heroImageUrl: "",
   heroImageUrls: [],
+  mobileHeroImageUrls: [],
   heroButtonLabel: "Shop now",
   heroButtonUrl: "/collections",
   newArrivalsVisible: true,
@@ -96,10 +98,19 @@ export default function HomePage({ onCatalogNavChange = () => {} }) {
   const [heroIndex, setHeroIndex] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [isMobile, setIsMobile] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 680px)").matches);
 
-  const heroImages = Array.isArray(settings.heroImageUrls) && settings.heroImageUrls.length
-    ? settings.heroImageUrls.filter(Boolean)
-    : (settings.heroImageUrl ? [settings.heroImageUrl] : []);
+  const heroImages = getHomeHeroImages(settings, isMobile);
+  const currentHeroIndex = heroImages.length ? heroIndex % heroImages.length : 0;
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const media = window.matchMedia("(max-width: 680px)");
+    const update = () => setIsMobile(media.matches);
+    media.addEventListener("change", update);
+    update();
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return undefined;
@@ -177,7 +188,7 @@ export default function HomePage({ onCatalogNavChange = () => {} }) {
     <main className="editorial-home">
       {settings.heroVisible ? (
         <section className={`home-hero${heroImages.length ? " has-image" : ""}`} aria-label="Homepage banner">
-          {heroImages.length ? <img className="home-hero-image" src={heroImages[heroIndex % heroImages.length]} alt="" /> : null}
+          {heroImages.length ? <img className="home-hero-image" src={heroImages[currentHeroIndex]} alt="" /> : null}
           <div className="home-hero-shade" />
           <div className="home-hero-copy">
             <span className="home-hero-eyebrow">SOLE REAX PH · CURATED FOR YOU</span>
@@ -189,9 +200,9 @@ export default function HomePage({ onCatalogNavChange = () => {} }) {
           </div>
           {heroImages.length > 1 ? (
             <div className="home-hero-controls" aria-label="Banner controls">
-              <button type="button" onClick={() => { setHeroIndex((heroIndex - 1 + heroImages.length) % heroImages.length); setCarouselPaused(true); }} aria-label="Previous banner">‹</button>
-              <span aria-live={carouselPaused || reducedMotion ? "polite" : "off"}>{heroIndex + 1} / {heroImages.length}</span>
-              <button type="button" onClick={() => { setHeroIndex((heroIndex + 1) % heroImages.length); setCarouselPaused(true); }} aria-label="Next banner">›</button>
+              <button type="button" onClick={() => { setHeroIndex((currentHeroIndex - 1 + heroImages.length) % heroImages.length); setCarouselPaused(true); }} aria-label="Previous banner">‹</button>
+              <span aria-live={carouselPaused || reducedMotion ? "polite" : "off"}>{currentHeroIndex + 1} / {heroImages.length}</span>
+              <button type="button" onClick={() => { setHeroIndex((currentHeroIndex + 1) % heroImages.length); setCarouselPaused(true); }} aria-label="Next banner">›</button>
               {!reducedMotion ? <button type="button" onClick={() => setCarouselPaused((paused) => !paused)} aria-label={carouselPaused ? "Play banner rotation" : "Pause banner rotation"}>{carouselPaused ? "Play" : "Pause"}</button> : null}
             </div>
           ) : null}

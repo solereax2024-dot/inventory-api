@@ -28,6 +28,9 @@ public class HomePageSettings {
     @Column(name = "hero_image_urls", nullable = false, columnDefinition = "text")
     private String heroImageUrls = "";
 
+    @Column(name = "mobile_hero_image_urls", nullable = false, columnDefinition = "text")
+    private String mobileHeroImageUrls = "";
+
     @Column(name = "hero_button_label", nullable = false, length = 80)
     private String heroButtonLabel = "";
 
