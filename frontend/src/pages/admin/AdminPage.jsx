@@ -4,11 +4,11 @@ import { useNavigate } from "react-router-dom";
 import {
   US_SIZES,
   DEPARTMENT_OPTIONS,
-  CATEGORY_OPTIONS,
+  PRODUCT_TYPE_OPTIONS,
   ADMIN_PAGE_SIZE
 } from "../../constants";
 import { apiRequest, uploadImage } from "../../utils/api";
-import { formatColorwayLabel, formatEnumLabel, getProductTypeOptions } from "../../utils/format";
+import { formatColorwayLabel, formatEnumLabel } from "../../utils/format";
 import { sanitizeColorways, normalizeColorwayValue } from "../../utils/colorway";
 import { getAdminScopedColorway, getProductColorways, mapProductToForm } from "../../utils/productFormHelpers";
 import { getStockStorageGroup } from "../../utils/stock";
@@ -45,10 +45,12 @@ import GamingSettingsSection from "./components/GamingSettingsSection.jsx";
 import AdminSectionTabs from "./components/AdminSectionTabs.jsx";
 import AdminUsersSection from "./components/AdminUsersSection.jsx";
 import PromotionsSection from "./components/PromotionsSection.jsx";
+import HomePageSettingsSection from "./components/HomePageSettingsSection.jsx";
 import AdminReservationsTable from "./components/AdminReservationsTable.jsx";
 import ReservationDashboardCards from "./components/ReservationDashboardCards.jsx";
 import ReservationFilters from "./components/ReservationFilters.jsx";
 import { getBrandSizeGuide, getGuideSectionForContext } from "../../utils/sizeGuide";
+import ProductClassificationModal from "../../components/modals/admin/ProductClassificationModal.jsx";
 
 
 const DEFAULT_STOCK_SUMMARY_BULK_ACTION = {
@@ -59,6 +61,12 @@ const DEFAULT_STOCK_SUMMARY_BULK_ACTION = {
   markup: "",
   applying: false
 };
+
+const DEFAULT_PRODUCT_CLASSIFICATIONS = Object.entries(PRODUCT_TYPE_OPTIONS).map(([name, productTypes]) => ({
+  id: null,
+  name,
+  productTypes
+}));
 
 const DEFAULT_STOCK_SUMMARY_RESET_MODAL = {
   isOpen: false,
@@ -176,6 +184,8 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
   const [manualReservationGuideItemIndex, setManualReservationGuideItemIndex] = useState(0);
   const [colorwayDeleteModal, setColorwayDeleteModal] = useState({ isOpen: false, productId: null, colorway: "" });
   const [savedBrands, setSavedBrands] = useState([]);
+  const [productClassifications, setProductClassifications] = useState(DEFAULT_PRODUCT_CLASSIFICATIONS);
+  const [isClassificationModalOpen, setIsClassificationModalOpen] = useState(false);
   const [savedProductNames, setSavedProductNames] = useState([]);
   const [adminUsers, setAdminUsers] = useState([]);
   const [newBrandModal, setNewBrandModal] = useState({ isOpen: false, brandName: "" });
@@ -283,6 +293,7 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
    const adminSections = useMemo(
       () => [
         { key: "products", label: "Products" },
+          { key: "homepage", label: "Homepage" },
         { key: "reservations", label: "Reservations", badgeCount: orderedReservationCount },
         { key: "gaming", label: "Giveaway Arcade", badgeCount: pendingGiveawayJoinerCount },
         ...(isSuperAdmin ? [{ key: "promotions", label: "Promotions" }, { key: "users", label: "Admin Users" }] : [])
@@ -328,6 +339,13 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
     const fromSaved = savedBrands.map((b) => b.name);
     return [...new Set([...fromProducts, ...fromSaved])].sort();
   }, [products, savedBrands]);
+
+  const productCategoryOptions = useMemo(
+    () => productClassifications.map((category) => category.name),
+    [productClassifications]
+  );
+  const productTypesForCategory = (categoryName) =>
+    productClassifications.find((category) => category.name === categoryName)?.productTypes || [];
 
   const generatedCreateDescription = useMemo(
     () => buildDefaultProductDescription(productForm),
@@ -908,6 +926,27 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
     }
   };
 
+  const addProductCategory = async (name) => {
+    const created = await apiRequest("/api/admin/product-classifications/categories", "POST", { name }, token);
+    setProductClassifications((previous) => [...previous, created].sort((a, b) => a.name.localeCompare(b.name)));
+    setSuccessModal({ isOpen: true, message: `Category "${formatEnumLabel(created.name)}" added.` });
+    return created;
+  };
+
+  const addProductType = async (categoryId, name) => {
+    const updated = await apiRequest(
+      `/api/admin/product-classifications/categories/${categoryId}/types`,
+      "POST",
+      { name },
+      token
+    );
+    setProductClassifications((previous) => previous.map((category) => (
+      category.id === updated.id ? updated : category
+    )).sort((a, b) => a.name.localeCompare(b.name)));
+    setSuccessModal({ isOpen: true, message: `Product type "${formatEnumLabel(name)}" added.` });
+    return updated;
+  };
+
   const deleteSavedBrand = async (brandName) => {
     const trimmedName = (brandName || "").trim();
     if (!trimmedName) {
@@ -1008,6 +1047,19 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
       onAdminAuthChange();
     });
   }, [token, adminRole, onAdminAuthChange]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let cancelled = false;
+    apiRequest("/api/admin/product-classifications", "GET", undefined, token)
+      .then((data) => {
+        if (!cancelled && Array.isArray(data)) setProductClassifications(data);
+      })
+      .catch((error) => {
+        if (!cancelled) setMessage(error.message || "Unable to load product categories.");
+      });
+    return () => { cancelled = true; };
+  }, [token]);
 
   useEffect(() => {
     if (!token) {
@@ -1256,11 +1308,11 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
   };
 
   useEffect(() => {
-    const options = getProductTypeOptions(productForm.category);
+    const options = productTypesForCategory(productForm.category);
     if (!options.includes(productForm.productType)) {
       setProductForm((prev) => ({ ...prev, productType: options[0] || "" }));
     }
-  }, [productForm.category, productForm.productType]);
+  }, [productForm.category, productForm.productType, productClassifications]);
 
   useEffect(() => {
     if (isCreateDescriptionEdited && productForm.description.trim()) {
@@ -1291,11 +1343,11 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
   }, [products, editProductId, editDetailColorway]);
 
   useEffect(() => {
-    const options = getProductTypeOptions(editProductForm.category);
+    const options = productTypesForCategory(editProductForm.category);
     if (!options.includes(editProductForm.productType)) {
       setEditProductForm((prev) => ({ ...prev, productType: options[0] || "" }));
     }
-  }, [editProductForm.category, editProductForm.productType]);
+  }, [editProductForm.category, editProductForm.productType, productClassifications]);
 
   useEffect(() => {
     if (!editImageColorwayOptions.includes(editImageColorway)) {
@@ -2454,6 +2506,15 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
         />
       ) : null}
 
+      {activeAdminSection === "homepage" ? (
+        <HomePageSettingsSection
+          token={token}
+          products={products}
+          onError={setMessage}
+          onSuccess={(successMessage) => setSuccessModal({ isOpen: true, message: successMessage })}
+        />
+      ) : null}
+
       {activeAdminSection === "reservations" ? (
         <section className="card products-card admin-section">
           <div className="section-head">
@@ -2561,7 +2622,13 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
       ) : null}
 
       {isSuperAdmin && activeAdminSection === "promotions" ? (
-        <PromotionsSection token={token} isSuperAdmin={isSuperAdmin} brandOptions={brandOptions} products={products} />
+        <PromotionsSection
+          token={token}
+          isSuperAdmin={isSuperAdmin}
+          brandOptions={brandOptions}
+          products={products}
+          productClassifications={productClassifications}
+        />
       ) : null}
 
       {isSuperAdmin && activeAdminSection === "users" ? (
@@ -2664,6 +2731,9 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
                 <section className="edit-modal-section create-modal-section">
                   <h3>Classification</h3>
                   <p className="field-hint">Set department, category, and product type.</p>
+                  <button type="button" className="button-secondary" onClick={() => setIsClassificationModalOpen(true)}>
+                    Manage Categories &amp; Types
+                  </button>
                   <div className="row">
                     <select value={productForm.department} onChange={(e) => setProductForm({ ...productForm, department: e.target.value })}>
                       {DEPARTMENT_OPTIONS.map((department) => (
@@ -2672,8 +2742,16 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
                         </option>
                       ))}
                     </select>
-                    <select value={productForm.category} onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}>
-                      {CATEGORY_OPTIONS.map((category) => (
+                    <select value={productForm.category} onChange={(e) => {
+                      const category = e.target.value;
+                      setProductForm((previous) => ({
+                        ...previous,
+                        category,
+                        productType: productTypesForCategory(category)[0] || ""
+                      }));
+                    }}>
+                      {!productCategoryOptions.includes(productForm.category) ? <option value={productForm.category}>{formatEnumLabel(productForm.category)}</option> : null}
+                      {productCategoryOptions.map((category) => (
                         <option key={category} value={category}>
                           {formatEnumLabel(category)}
                         </option>
@@ -2682,7 +2760,8 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
                   </div>
                   <div className="row">
                     <select value={productForm.productType} onChange={(e) => setProductForm({ ...productForm, productType: e.target.value })}>
-                      {getProductTypeOptions(productForm.category).map((productType) => (
+                      <option value="">Select product type...</option>
+                      {productTypesForCategory(productForm.category).map((productType) => (
                         <option key={productType} value={productType}>
                           {formatEnumLabel(productType)}
                         </option>
@@ -2829,6 +2908,9 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
                 <section className="edit-modal-section">
                   <h3>Details by Colorway</h3>
                   <p className="field-hint">Department, category, type, description, and price save only for the selected colorway.</p>
+                  <button type="button" className="button-secondary" onClick={() => setIsClassificationModalOpen(true)}>
+                    Manage Categories &amp; Types
+                  </button>
                   <div className="row">
                     <select value={editDetailColorway} onChange={(e) => setEditDetailColorway(e.target.value)}>
                       {editDetailColorwayOptions.map((colorway) => (
@@ -2854,8 +2936,16 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
                         </option>
                       ))}
                     </select>
-                    <select value={editProductForm.category} onChange={(e) => setEditProductForm({ ...editProductForm, category: e.target.value })}>
-                      {CATEGORY_OPTIONS.map((category) => (
+                    <select value={editProductForm.category} onChange={(e) => {
+                      const category = e.target.value;
+                      setEditProductForm((previous) => ({
+                        ...previous,
+                        category,
+                        productType: productTypesForCategory(category)[0] || ""
+                      }));
+                    }}>
+                      {!productCategoryOptions.includes(editProductForm.category) ? <option value={editProductForm.category}>{formatEnumLabel(editProductForm.category)}</option> : null}
+                      {productCategoryOptions.map((category) => (
                         <option key={category} value={category}>
                           {formatEnumLabel(category)}
                         </option>
@@ -2864,7 +2954,8 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
                   </div>
                   <div className="row">
                     <select value={editProductForm.productType} onChange={(e) => setEditProductForm({ ...editProductForm, productType: e.target.value })}>
-                      {getProductTypeOptions(editProductForm.category).map((productType) => (
+                      <option value="">Select product type...</option>
+                      {productTypesForCategory(editProductForm.category).map((productType) => (
                         <option key={productType} value={productType}>
                           {formatEnumLabel(productType)}
                         </option>
@@ -3072,6 +3163,17 @@ export default function AdminPage({ onAdminAuthChange = () => {} }) {
         savedBrands={savedBrands}
         deleteSavedBrand={deleteSavedBrand}
         uploadBrandLogo={uploadBrandLogo}
+      />
+
+      <ProductClassificationModal
+        isOpen={isClassificationModalOpen}
+        categories={productClassifications}
+        initialCategoryId={productClassifications.find((category) => category.name === (
+          productActionModal.type === "edit" ? editProductForm.category : productForm.category
+        ))?.id}
+        onClose={() => setIsClassificationModalOpen(false)}
+        onAddCategory={addProductCategory}
+        onAddProductType={addProductType}
       />
 
       <NewAdminModal

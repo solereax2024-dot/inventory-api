@@ -62,13 +62,19 @@ function renderMultiSelect({ label, field, options, value, setForm, hint }) {
   );
 }
 
-export default function PromotionForm({ form, setForm, onGenerateCode, brandOptions = [], productOptions = [] }) {
+export default function PromotionForm({ form, setForm, onGenerateCode, brandOptions = [], productOptions = [], productClassifications = [] }) {
   const isSalePromo = form.promoType === "SALE";
   const targetMode = form.targetMode || TARGET_MODES.ALL;
   const isBrandTarget = targetMode === TARGET_MODES.BRANDS;
   const isCategoryTarget = targetMode === TARGET_MODES.CATEGORIES;
   const isProductTypeTarget = targetMode === TARGET_MODES.PRODUCT_TYPES;
   const isSpecificProductTarget = targetMode === TARGET_MODES.SPECIFIC_PRODUCTS;
+  const categoryOptions = productClassifications.length
+    ? productClassifications.map((category) => category.name)
+    : CATEGORY_OPTIONS;
+  const productTypeOptions = productClassifications.length
+    ? [...new Set(productClassifications.flatMap((category) => category.productTypes || []))].sort()
+    : PRODUCT_TYPE_TARGET_OPTIONS;
   const selectedProductIds = parseCsvValues(form.targetProductIds);
   const visibleProductOptionsMap = new Map();
 
@@ -243,7 +249,7 @@ export default function PromotionForm({ form, setForm, onGenerateCode, brandOpti
       {isCategoryTarget ? renderMultiSelect({
         label: "Categories",
         field: "targetCategories",
-        options: CATEGORY_OPTIONS,
+        options: categoryOptions,
         value: form.targetCategories,
         setForm,
         hint: "Hold Command or Ctrl to pick multiple categories."
@@ -251,7 +257,7 @@ export default function PromotionForm({ form, setForm, onGenerateCode, brandOpti
       {isProductTypeTarget ? renderMultiSelect({
         label: "Product Types",
         field: "targetProductTypes",
-        options: PRODUCT_TYPE_TARGET_OPTIONS,
+        options: productTypeOptions,
         value: form.targetProductTypes,
         setForm,
         hint: "Hold Command or Ctrl to pick multiple product types."

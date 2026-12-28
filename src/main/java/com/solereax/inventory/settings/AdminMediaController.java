@@ -43,4 +43,10 @@ public class AdminMediaController {
         String url = mediaStorageService.storeImage(file, "giveaway");
         return Map.of("url", url);
     }
+
+    @PostMapping("/homepage-hero")
+    public Map<String, String> uploadHomepageHeroImage(@RequestParam("file") MultipartFile file) {
+        String url = mediaStorageService.storeImage(file, "homepage");
+        return Map.of("url", url);
+    }
 }

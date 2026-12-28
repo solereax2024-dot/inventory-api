@@ -7,6 +7,7 @@ export default function CreatePromotionModal({
   setForm,
   brandOptions,
   productOptions,
+  productClassifications,
   onGenerateCode,
   onSave,
   onClose
@@ -25,6 +26,7 @@ export default function CreatePromotionModal({
           setForm={setForm}
           brandOptions={brandOptions}
           productOptions={productOptions}
+          productClassifications={productClassifications}
           onGenerateCode={onGenerateCode}
         />
         <div className="confirm-action-footer promo-modal-footer promo-modal-footer-spaced modal-sticky-footer">

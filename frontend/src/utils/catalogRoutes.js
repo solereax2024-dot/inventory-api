@@ -6,7 +6,7 @@ function pathWithParams(path, params, hash = "") {
 export function getLandingPath(hasActiveSale, search = "", hash = "") {
   const params = new URLSearchParams(search);
   params.delete("sale");
-  return pathWithParams(hasActiveSale ? "/sale" : "/collections", params, hash);
+  return pathWithParams(hasActiveSale ? "/sale" : "/", params, hash);
 }
 
 export function getLegacySalePath(search = "", hash = "") {

@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getLandingPath, getLegacySalePath } from "../src/utils/catalogRoutes.js";
 
-test("landing goes to sale only when a sale is active", () => {
+test("landing goes to the editorial homepage unless a sale is active", () => {
   assert.equal(getLandingPath(true), "/sale");
-  assert.equal(getLandingPath(false), "/collections");
+  assert.equal(getLandingPath(false), "/");
 });
 
 test("landing retains other query parameters and removes the old sale flag", () => {
   assert.equal(getLandingPath(true, "?sale=false&brand=Nike&q=Air+Max", "#products"), "/sale?brand=Nike&q=Air+Max#products");
-  assert.equal(getLandingPath(false, "?sale=true&brand=Nike", "#products"), "/collections?brand=Nike#products");
+  assert.equal(getLandingPath(false, "?sale=true&brand=Nike", "#products"), "/?brand=Nike#products");
 });
 
 test("legacy sale links redirect without losing other filters", () => {

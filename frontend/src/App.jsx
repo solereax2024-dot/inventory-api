@@ -5,6 +5,7 @@ import { apiRequest, uploadImage } from "./utils/api";
 import { SiteFooter, SiteHeader } from "./components/layout";
 import { ThemeColorPicker, WelcomeThemeModal } from "./components/theme";
 import CustomerPage from "./pages/customer/CustomerPage";
+import HomePage from "./pages/customer/HomePage";
 import FeaturedPage from "./pages/customer/FeaturedPage";
 import BrandsPage from "./pages/customer/BrandsPage";
 import ReservePage from "./pages/customer/ReservePage";
@@ -63,7 +64,14 @@ const MODAL_SCROLL_LOCK_SELECTOR = [
   '[role="dialog"][aria-modal="true"]',
 ].join(", ");
 
-function HomeRedirect() {
+function CollectionsRoute(props) {
+  const location = useLocation();
+  const legacySalePath = getLegacySalePath(location.search, location.hash);
+  if (legacySalePath) return <Navigate to={legacySalePath} replace />;
+  return <CustomerPage {...props} />;
+}
+
+function HomeLandingRoute({ onCatalogNavChange }) {
   const location = useLocation();
   const [hasActiveSale, setHasActiveSale] = useState(null);
 
@@ -88,17 +96,12 @@ function HomeRedirect() {
   }, []);
 
   if (hasActiveSale === null) {
-    return <main className="container container-customer" role="status">Loading collections...</main>;
+    return <main className="container container-customer" role="status">Loading storefront…</main>;
   }
-
-  return <Navigate to={getLandingPath(hasActiveSale, location.search, location.hash)} replace />;
-}
-
-function CollectionsRoute(props) {
-  const location = useLocation();
-  const legacySalePath = getLegacySalePath(location.search, location.hash);
-  if (legacySalePath) return <Navigate to={legacySalePath} replace />;
-  return <CustomerPage {...props} />;
+  if (hasActiveSale) {
+    return <Navigate to={getLandingPath(true, location.search, location.hash)} replace />;
+  }
+  return <HomePage onCatalogNavChange={onCatalogNavChange} />;
 }
 
 export default function App() {
@@ -445,7 +448,7 @@ export default function App() {
         onThemeColorClick={isThemeCustomizationEnabled ? () => setIsThemePickerOpen(true) : undefined}
       />
       <Routes>
-        <Route path="/" element={<HomeRedirect />} />
+        <Route path="/" element={<HomeLandingRoute onCatalogNavChange={setCatalogNav} />} />
         <Route path="/collections" element={<CollectionsRoute searchText={searchText} setSearchText={setSearchText} onCatalogNavChange={setCatalogNav} />} />
         <Route path="/sale" element={<CustomerPage saleOnly searchText={searchText} setSearchText={setSearchText} onCatalogNavChange={setCatalogNav} />} />
         <Route path="/featured" element={<FeaturedPage onCatalogNavChange={setCatalogNav} />} />

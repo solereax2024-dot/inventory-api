@@ -246,7 +246,7 @@ function getPromotionStatus(promo) {
   return { label: "Active", className: "status-paid" };
 }
 
-export default function PromotionsSection({ token, isSuperAdmin, brandOptions = [], products = [] }) {
+export default function PromotionsSection({ token, isSuperAdmin, brandOptions = [], products = [], productClassifications = [] }) {
   const [promotions, setPromotions] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -520,6 +520,7 @@ export default function PromotionsSection({ token, isSuperAdmin, brandOptions = 
         setForm={setForm}
         brandOptions={brandOptions}
         productOptions={productOptions}
+        productClassifications={productClassifications}
         onGenerateCode={() => generateCode(setForm)}
         onSave={createPromotion}
         onClose={() => setIsCreateOpen(false)}
@@ -531,6 +532,7 @@ export default function PromotionsSection({ token, isSuperAdmin, brandOptions = 
         setForm={setEditForm}
         brandOptions={brandOptions}
         productOptions={productOptions}
+        productClassifications={productClassifications}
         onGenerateCode={() => generateCode(setEditForm)}
         onSave={saveEditPromotion}
         onClose={closeEditPromotion}
