@@ -116,10 +116,7 @@
 }
 
 .home-product-section .product-card-colorway { color: #64748b; font-size: .75rem; }
-.home-pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 24px; font-size: .875rem; }
-.home-pagination button { min-height: 40px; padding: 8px 14px; border: 1px solid #94a3b8; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
-.home-pagination button:disabled { opacity: .5; cursor: default; }
-.home-pagination button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.home-pagination { margin-top: 24px; }
 
 .home-loading,
 .home-empty-state {

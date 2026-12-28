@@ -43,6 +43,9 @@ public class HomePageSettings {
     @Column(name = "new_arrival_product_ids", nullable = false, columnDefinition = "text")
     private String newArrivalProductIds = "";
 
+    @Column(name = "new_arrival_product_selections", nullable = false, columnDefinition = "text")
+    private String newArrivalProductSelections = "";
+
     @Column(name = "new_arrivals_visible", nullable = false)
     private boolean newArrivalsVisible = true;
 

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ProductCard } from "../../components/catalog";
 import { apiRequest } from "../../utils/api";
-import { expandNewArrivalColorways } from "../../utils/homeNewArrivals";
+import { selectNewArrivalColorways } from "../../utils/homeNewArrivals";
+import { getPaginationItems } from "../../utils/pagination";
 import { trackMetaEvent } from "../../utils/tracking";
 import "../../styles/home-page.css";
 
@@ -35,6 +36,7 @@ function HomeProductSection({ title, products, onReserveClick, sectionClassName,
   const pageSize = 8;
   const totalPages = Math.max(1, Math.ceil(products.length / pageSize));
   const currentPage = Math.min(page, totalPages);
+  const paginationItems = getPaginationItems(currentPage, totalPages);
   const visibleProducts = perColorway ? products.slice((currentPage - 1) * pageSize, currentPage * pageSize) : products;
   if (!products.length) return null;
   return (
@@ -56,10 +58,28 @@ function HomeProductSection({ title, products, onReserveClick, sectionClassName,
         ))}
       </div>
       {perColorway && totalPages > 1 ? (
-        <nav className="home-pagination" aria-label={`${title} pages`}>
-          <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
-          <span aria-live="polite">Page {currentPage} of {totalPages}</span>
-          <button type="button" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</button>
+        <nav className="pagination-inline home-pagination" aria-label={`${title} pages`}>
+          <ul className="pagination-numbers pages-items">
+            {currentPage > 1 ? (
+              <>
+                <li className="pages-item pages-item-first"><button type="button" className="page-number-btn page-nav-btn" onClick={() => setPage(1)} aria-label="First page">«</button></li>
+                <li className="pages-item pages-item-prev"><button type="button" className="page-number-btn page-nav-btn" onClick={() => setPage(currentPage - 1)} aria-label="Previous page">‹</button></li>
+              </>
+            ) : null}
+            {paginationItems.map((item) => item.type === "ellipsis" ? (
+              <li key={item.value} className="pages-item page-ellipsis" aria-hidden="true">…</li>
+            ) : (
+              <li key={item.value} className={`pages-item ${currentPage === item.value ? "current" : ""}`}>
+                <button type="button" className={`page-number-btn ${currentPage === item.value ? "active" : ""}`} onClick={() => setPage(item.value)} aria-current={currentPage === item.value ? "page" : undefined}>{item.value}</button>
+              </li>
+            ))}
+            {currentPage < totalPages ? (
+              <>
+                <li className="pages-item pages-item-next"><button type="button" className="page-number-btn page-nav-btn" onClick={() => setPage(currentPage + 1)} aria-label="Next page">›</button></li>
+                <li className="pages-item pages-item-last"><button type="button" className="page-number-btn page-nav-btn" onClick={() => setPage(totalPages)} aria-label="Last page">»</button></li>
+              </>
+            ) : null}
+          </ul>
         </nav>
       ) : null}
     </section>
@@ -125,7 +145,7 @@ export default function HomePage({ onCatalogNavChange = () => {} }) {
         ]);
         if (cancelled) return;
         setSettings(loadedSettings);
-        setNewArrivals(expandNewArrivalColorways(arrivals));
+        setNewArrivals(selectNewArrivalColorways(arrivals, loadedSettings.newArrivalSelections));
         setFeaturedProducts(featured);
       })
       .catch(() => {

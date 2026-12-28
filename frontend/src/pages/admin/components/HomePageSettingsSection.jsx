@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, ImagePlus, Save } from "lucide-react";
 import { apiRequest, uploadImage } from "../../../utils/api";
+import { normalizeColorwayValue, sortColorways } from "../../../utils/colorway";
 
 const DEFAULT_SETTINGS = {
   heroTitle: "",
@@ -12,66 +13,90 @@ const DEFAULT_SETTINGS = {
   heroVisible: false,
   newArrivalsTitle: "New Arrivals",
   newArrivalProductIds: [],
+  newArrivalSelections: [],
   newArrivalsVisible: true,
   featuredTitle: "Featured Picks",
   featuredProductIds: [],
   featuredVisible: true,
 };
 
-const normalizeSettings = (value) => ({
+function productColorways(product) {
+  const colorways = new Set([
+    ...(product?.stocks || []).map((stock) => stock.colorway),
+    ...Object.keys(product?.colorwayImages || {}),
+    ...Object.keys(product?.colorwayDetails || {}),
+    product?.mainColor,
+  ].filter(Boolean).map(normalizeColorwayValue));
+  if (colorways.size > 1) colorways.delete("DEFAULT");
+  return sortColorways(colorways.size ? [...colorways] : ["DEFAULT"]);
+}
+
+const normalizeSettings = (value, products = []) => ({
   ...DEFAULT_SETTINGS,
   ...(value || {}),
   heroImageUrls: Array.isArray(value?.heroImageUrls) ? value.heroImageUrls.filter(Boolean) : (value?.heroImageUrl ? [value.heroImageUrl] : []),
+  newArrivalSelections: Array.isArray(value?.newArrivalSelections)
+    ? value.newArrivalSelections.map((selection) => ({ productId: Number(selection.productId), colorway: normalizeColorwayValue(selection.colorway) }))
+    : (Array.isArray(value?.newArrivalProductIds) ? value.newArrivalProductIds.map(Number).filter((productId) => products.some((candidate) => Number(candidate.id) === productId)).map((productId) => {
+      const product = products.find((candidate) => Number(candidate.id) === productId);
+      return { productId, colorway: normalizeColorwayValue(product?.mainColor || productColorways(product)[0]) };
+    }) : []),
   newArrivalProductIds: Array.isArray(value?.newArrivalProductIds) ? value.newArrivalProductIds.map(Number) : [],
   featuredProductIds: Array.isArray(value?.featuredProductIds) ? value.featuredProductIds.map(Number) : [],
 });
 
-function ProductPicker({ title, products, selectedIds, onChange }) {
-  const selected = new Set(selectedIds);
-  const selectedProducts = selectedIds
-    .map((id) => products.find((product) => Number(product.id) === id))
-    .filter(Boolean);
-  const toggleProduct = (productId, checked) => {
-    if (checked && selectedIds.length >= 12) return;
-    onChange(checked
-      ? [...selectedIds, productId]
-      : selectedIds.filter((id) => id !== productId));
+function ProductPicker({ title, products, selectedSelections, selectedIds, onChange, colorwayMode = true }) {
+  const selectionKey = (selection) => `${Number(selection.productId)}|${normalizeColorwayValue(selection.colorway)}`;
+  const selections = colorwayMode ? selectedSelections : selectedIds.map((productId) => ({ productId, colorway: "DEFAULT" }));
+  const selected = new Set(selections.map(selectionKey));
+  const selectedOptions = selections
+    .map((selection) => ({
+      selection,
+      product: products.find((candidate) => Number(candidate.id) === Number(selection.productId)),
+    }))
+    .filter(({ product }) => Boolean(product));
+  const toggleColorway = (selection, checked) => {
+    const key = selectionKey(selection);
+    if (checked && selections.length >= 12) return;
+    const updated = checked
+      ? [...selections, selection]
+      : selections.filter((item) => selectionKey(item) !== key);
+    onChange(colorwayMode ? updated : updated.map((item) => Number(item.productId)));
   };
-  const moveProduct = (index, direction) => {
+  const moveSelection = (index, direction) => {
     const nextIndex = index + direction;
-    if (nextIndex < 0 || nextIndex >= selectedIds.length) return;
-    const reorderedIds = [...selectedIds];
-    [reorderedIds[index], reorderedIds[nextIndex]] = [reorderedIds[nextIndex], reorderedIds[index]];
-    onChange(reorderedIds);
+    if (nextIndex < 0 || nextIndex >= selections.length) return;
+    const reordered = [...selections];
+    [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
+    onChange(colorwayMode ? reordered : reordered.map((item) => Number(item.productId)));
   };
 
   return (
     <fieldset className="homepage-product-picker">
-      <legend>{title} <small>({selectedIds.length}/12 selected)</small></legend>
-      {selectedProducts.length ? (
+      <legend>{title} <small>({selections.length}/12 selected)</small></legend>
+      {selectedOptions.length ? (
         <ol className="homepage-selected-order">
-          {selectedProducts.map((product, index) => (
-            <li key={`selected-${product.id}`}>
-              <span>{product.brand ? `${product.brand} · ` : ""}{product.name}</span>
+          {selectedOptions.map(({ product, selection }, index) => (
+            <li key={`selected-${selectionKey(selection)}`}>
+              <span>{product.brand ? `${product.brand} · ` : ""}{product.name}{colorwayMode ? ` · ${selection.colorway}` : ""}</span>
               <div>
-                <button type="button" aria-label={`Move ${product.name} up`} disabled={index === 0} onClick={() => moveProduct(index, -1)}><ChevronUp size={15} /></button>
-                <button type="button" aria-label={`Move ${product.name} down`} disabled={index === selectedProducts.length - 1} onClick={() => moveProduct(index, 1)}><ChevronDown size={15} /></button>
+                <button type="button" aria-label={`Move ${product.name} up`} disabled={index === 0} onClick={() => moveSelection(index, -1)}><ChevronUp size={15} /></button>
+                <button type="button" aria-label={`Move ${product.name} down`} disabled={index === selectedOptions.length - 1} onClick={() => moveSelection(index, 1)}><ChevronDown size={15} /></button>
               </div>
             </li>
           ))}
         </ol>
       ) : null}
-      {products.length ? products.map((product) => (
-        <label key={product.id} className="homepage-product-option">
-          <input
-            type="checkbox"
-            checked={selected.has(Number(product.id))}
-            onChange={(event) => toggleProduct(Number(product.id), event.target.checked)}
-            disabled={!selected.has(Number(product.id)) && selectedIds.length >= 12}
-          />
-          <span>{product.brand ? `${product.brand} · ` : ""}{product.name}</span>
-        </label>
-      )) : <p className="field-hint">Add active products first to choose homepage picks.</p>}
+      {products.length ? products.map((product) => (colorwayMode ? productColorways(product) : ["DEFAULT"]).map((colorway) => {
+        const selection = { productId: Number(product.id), colorway };
+        const key = selectionKey(selection);
+        return (
+          <label key={key} className="homepage-product-option">
+            <input type="checkbox" checked={selected.has(key)} onChange={(event) => toggleColorway(selection, event.target.checked)} disabled={!selected.has(key) && selections.length >= 12} />
+            <span>{product.brand ? `${product.brand} · ` : ""}{product.name}{colorwayMode ? ` · ${colorway}` : ""}</span>
+          </label>
+        );
+      })) : <p className="field-hint">Add active products first to choose homepage colorways.</p>}
     </fieldset>
   );
 }
@@ -90,7 +115,7 @@ export default function HomePageSettingsSection({ token, products, onError = () 
     apiRequest("/api/admin/homepage", "GET", undefined, token)
       .then((data) => {
         if (cancelled) return;
-        setSettings(normalizeSettings(data));
+        setSettings(normalizeSettings(data, activeProducts));
         setIsDirty(false);
       })
       .catch((error) => {
@@ -151,8 +176,9 @@ export default function HomePageSettingsSection({ token, products, onError = () 
   const save = async () => {
     setIsSaving(true);
     try {
-      const updated = await apiRequest("/api/admin/homepage", "PUT", settings, token);
-      setSettings(normalizeSettings(updated));
+      const newArrivalProductIds = [...new Set(settings.newArrivalSelections.map((selection) => Number(selection.productId)))];
+      const updated = await apiRequest("/api/admin/homepage", "PUT", { ...settings, newArrivalProductIds }, token);
+      setSettings(normalizeSettings(updated, activeProducts));
       setIsDirty(false);
       onSuccess("Homepage content saved.");
     } catch (error) {
@@ -216,11 +242,11 @@ export default function HomePageSettingsSection({ token, products, onError = () 
 
       <section className="homepage-editor-card">
         <div className="homepage-editor-heading">
-          <div><h3>New Arrivals</h3><p>Manually select and order up to 12 active products. Each colorway appears as a separate card.</p></div>
+          <div><h3>New Arrivals</h3><p>Select and order up to 12 individual colorways from active products.</p></div>
           <label className="homepage-toggle"><input type="checkbox" checked={settings.newArrivalsVisible} onChange={(event) => change("newArrivalsVisible", event.target.checked)} /> Show section</label>
         </div>
         <label className="homepage-section-title-field">Section heading<input maxLength={120} value={settings.newArrivalsTitle} onChange={(event) => change("newArrivalsTitle", event.target.value)} /></label>
-        <ProductPicker title="Products" products={activeProducts} selectedIds={settings.newArrivalProductIds} onChange={(value) => change("newArrivalProductIds", value)} />
+        <ProductPicker title="Product colorways" products={activeProducts} selectedSelections={settings.newArrivalSelections} onChange={(value) => change("newArrivalSelections", value)} />
       </section>
 
       <section className="homepage-editor-card">
@@ -229,7 +255,7 @@ export default function HomePageSettingsSection({ token, products, onError = () 
           <label className="homepage-toggle"><input type="checkbox" checked={settings.featuredVisible} onChange={(event) => change("featuredVisible", event.target.checked)} /> Show section</label>
         </div>
         <label className="homepage-section-title-field">Section heading<input maxLength={120} value={settings.featuredTitle} onChange={(event) => change("featuredTitle", event.target.value)} /></label>
-        <ProductPicker title="Products" products={activeProducts} selectedIds={settings.featuredProductIds} onChange={(value) => change("featuredProductIds", value)} />
+        <ProductPicker title="Products" products={activeProducts} selectedIds={settings.featuredProductIds} onChange={(value) => change("featuredProductIds", value)} colorwayMode={false} />
       </section>
     </section>
   );

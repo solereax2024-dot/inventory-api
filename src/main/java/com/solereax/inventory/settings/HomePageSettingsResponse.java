@@ -17,6 +17,7 @@ public record HomePageSettingsResponse(
         List<Long> featuredProductIds,
         boolean featuredVisible,
         Instant updatedAt,
-        List<String> heroImageUrls
+        List<String> heroImageUrls,
+        List<HomePageProductSelection> newArrivalSelections
 ) {
 }
