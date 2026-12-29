@@ -627,6 +627,21 @@ body.theme-dark .product-sale-caption {
     object-position: center;
   }
 
+  .catalog-product-grid .product-card--paddle .product-image-wrap {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+  }
+
+  .catalog-product-grid .product-card--paddle .product-image {
+    object-fit: contain;
+  }
+
+  .catalog-product-grid .product-card--paddle .product-card-footer {
+    margin-top: 0;
+  }
+
   .product-card h3 {
     font-size: 16px;
     line-height: 1.3;

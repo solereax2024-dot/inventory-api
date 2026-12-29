@@ -4,6 +4,7 @@ import { getColorwayDetails, getColorwayImageUrl, sanitizeColorways, sortColorwa
 import { useCountdown } from "../../hooks";
 import { formatEnumLabel, formatSaleStartLabel } from "../../utils/format";
 import { applyPromotionPreviewPrice, formatMaskedPriceDisplay, formatPriceDisplay } from "../../utils/price";
+import { isPaddleProductType } from "../../utils/productType";
 import "../../styles/product-card.css";
 
 function toCompactSaleCampaignLabel(name) {
@@ -198,7 +199,7 @@ export default function ProductCard({
   const reserveHref = `/reserve/${encodeURIComponent(String(product.id))}${reserveQuery ? `?${reserveQuery}` : ""}`;
 
   return (
-    <article className={`card product-card${showSaleBadge && primarySalePromotion ? " is-sale-product-card" : ""}${isUpcomingSale ? " is-sale-coming-soon-product-card" : ""}`}>
+    <article className={`card product-card${isPaddleProductType(colorwayDetails.productType) ? " product-card--paddle" : ""}${showSaleBadge && primarySalePromotion ? " is-sale-product-card" : ""}${isUpcomingSale ? " is-sale-coming-soon-product-card" : ""}`}>
       <a
         href={reserveHref}
         aria-label={`View ${product.name}`}

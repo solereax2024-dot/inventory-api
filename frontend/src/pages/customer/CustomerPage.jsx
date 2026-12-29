@@ -625,7 +625,7 @@ export default function CustomerPage({ searchText, setSearchText, onCatalogNavCh
          </section>
        ) : null}
 
-       <section className="grid">
+       <section className="grid catalog-product-grid">
          {isLoadingProducts
            ? Array.from({ length: 8 }, (_, index) => (
              <article key={`skeleton-${index}`} className="card product-card skeleton-card">
