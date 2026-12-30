@@ -113,6 +113,22 @@ test("sale cards retain separate view and sale text for responsive truncation", 
   assert.match(html, /class="product-sale-badge"><span>.*Soon/);
 });
 
+test("active sale pricing is visible on product cards outside the sale page", () => {
+  const html = renderToStaticMarkup(React.createElement(ProductCard, {
+    product: {
+      id: 21,
+      name: "Sale Shoe",
+      price: 5000,
+      salePromotions: [{ name: "Weekend Sale", discountType: "PERCENT", discountValue: 20, activeNow: true }]
+    },
+    showSaleBadge: false,
+    onReserveClick() {}
+  }));
+  assert.match(html, /product-price-sale">₱4,000/);
+  assert.match(html, /product-price product-price-original">₱5,000/);
+  assert.doesNotMatch(html, /product-sale-badge/);
+});
+
 test("a missing pre-order stock price remains unknown instead of becoming zero", () => {
   const product = { stocks: [
     { colorway: "BLACK", size: "8", sizeGroup: "STANDARD", quantity: 0, price: null },

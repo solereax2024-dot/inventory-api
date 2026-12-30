@@ -4041,6 +4041,25 @@ body.theme-dark .reserve-confirm-thumb-fallback {
     color: #64748b;
   }
 
+  .reserve-sticky-cta-price--sale {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .reserve-sticky-cta-price--sale s {
+    color: #64748b;
+    font-size: 10px;
+    opacity: 0.78;
+  }
+
+  .reserve-sticky-cta-price--sale strong {
+    color: #b91c1c;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
   .reserve-sticky-cta-btn {
     width: auto;
     min-width: 150px;
@@ -4064,6 +4083,14 @@ body.theme-dark .reserve-confirm-thumb-fallback {
 
   body.theme-dark .reserve-sticky-cta-price {
     color: #94a3b8;
+  }
+
+  body.theme-dark .reserve-sticky-cta-price--sale s {
+    color: #94a3b8;
+  }
+
+  body.theme-dark .reserve-sticky-cta-price--sale strong {
+    color: #f87171;
   }
 }
 

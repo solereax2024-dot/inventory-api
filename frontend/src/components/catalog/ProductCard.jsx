@@ -160,7 +160,7 @@ export default function ProductCard({
     : null;
   const saleCampaignName = String(primarySalePromotion?.name || "").trim();
   const compactSaleCampaignLabel = toCompactSaleCampaignLabel(saleCampaignName);
-  const isUpcomingSale = showSaleBadge && Boolean(primarySalePromotion) && !primarySalePromotion.activeNow;
+  const isUpcomingSale = Boolean(primarySalePromotion) && !primarySalePromotion.activeNow;
   const upcomingCountdown = useCountdown(primarySalePromotion?.startsAt, isUpcomingSale);
   const lowestProductPrice = Number(colorwayDetails?.minPrice ?? colorwayDetails?.price);
   const saleMinimumOrderAmount = Number(primarySalePromotion?.minOrderAmount);
@@ -168,8 +168,7 @@ export default function ProductCard({
     || (Number.isFinite(lowestProductPrice) && Number.isFinite(saleMinimumOrderAmount) && lowestProductPrice >= saleMinimumOrderAmount);
   const hasPositiveSaleDiscount = Number(primarySalePromotion?.discountValue) > 0
     && (primarySalePromotion?.maxDiscountAmount == null || Number(primarySalePromotion.maxDiscountAmount) > 0);
-  const canPreviewSalePrice = showSaleBadge
-    && Boolean(primarySalePromotion)
+  const canPreviewSalePrice = Boolean(primarySalePromotion)
     && !primarySalePromotion.buyOneTakeOne
     && primarySalePromotion.activeNow
     && hasPositiveSaleDiscount
@@ -199,7 +198,7 @@ export default function ProductCard({
   const reserveHref = `/reserve/${encodeURIComponent(String(product.id))}${reserveQuery ? `?${reserveQuery}` : ""}`;
 
   return (
-    <article className={`card product-card${isPaddleProductType(colorwayDetails.productType) ? " product-card--paddle" : ""}${showSaleBadge && primarySalePromotion ? " is-sale-product-card" : ""}${isUpcomingSale ? " is-sale-coming-soon-product-card" : ""}`}>
+    <article className={`card product-card${isPaddleProductType(colorwayDetails.productType) ? " product-card--paddle" : ""}${primarySalePromotion ? " is-sale-product-card" : ""}${isUpcomingSale ? " is-sale-coming-soon-product-card" : ""}`}>
       <a
         href={reserveHref}
         aria-label={`View ${product.name}`}

@@ -380,6 +380,12 @@ export default function ReservePage() {
       { allowZero: true }
     )
     : "";
+  const stickySalePriceLabel = hasDiscountedReservationPrice
+    ? PHP_CURRENCY.format(discountedUnitPrice)
+    : activeSaleEstimatePriceLabel;
+  const stickyOriginalPriceLabel = hasDiscountedReservationPrice
+    ? selectedSizePriceLabel
+    : selectedColorwayPriceLabel;
   const pendingSalePreviewLabel = primarySalePromotion
     ? (isUpcomingSalePromotion
       ? `${visibleSalePromoName} is scheduled. ${formatSaleStartLabel(primarySalePromotion.startsAt)}.`
@@ -1441,7 +1447,14 @@ export default function ReservePage() {
         <div className="reserve-sticky-cta" role="complementary" aria-label="Quick reserve">
           <div className="reserve-sticky-cta-meta">
             <span className="reserve-sticky-cta-size">{selectedSizeLabel || "Select size"}</span>
-            <span className="reserve-sticky-cta-price">{selectedColorwayPriceLabel || "Price to be confirmed"}</span>
+            {stickySalePriceLabel && stickyOriginalPriceLabel ? (
+              <span className="reserve-sticky-cta-price reserve-sticky-cta-price--sale" aria-live="polite">
+                <s aria-label={`Original price ${stickyOriginalPriceLabel}`}>{stickyOriginalPriceLabel}</s>
+                <strong aria-label={`Sale price ${stickySalePriceLabel}`}>{stickySalePriceLabel}</strong>
+              </span>
+            ) : (
+              <span className="reserve-sticky-cta-price">{selectedColorwayPriceLabel || "Price to be confirmed"}</span>
+            )}
           </div>
           <button
             type="button"
