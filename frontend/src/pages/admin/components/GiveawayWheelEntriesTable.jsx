@@ -149,6 +149,7 @@ export default function GiveawayWheelEntriesTable({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [proofFilter, setProofFilter] = useState("ALL");
   const [winnerFilter, setWinnerFilter] = useState("ALL");
+  const [prizeFilter, setPrizeFilter] = useState("ALL");
   const [dummyFilter, setDummyFilter] = useState("ALL");
   const [imageViewer, setImageViewer] = useState({ isOpen: false, src: "", alt: "" });
   const [approveConfirm, setApproveConfirm] = useState({ isOpen: false, entry: null, proofType: "", proofLabel: "" });
@@ -175,13 +176,18 @@ export default function GiveawayWheelEntriesTable({
       const matchesWinner = winnerFilter === "ALL"
         || (winnerFilter === "WINNERS" && Boolean(entry.winner))
         || (winnerFilter === "NON_WINNERS" && !entry.winner);
+      const assignedPrize = String(entry.prizeValue || "").trim();
+      const matchesPrize = prizeFilter === "ALL"
+        || (prizeFilter === "ASSIGNED" && Boolean(assignedPrize))
+        || (prizeFilter === "UNASSIGNED" && !assignedPrize)
+        || assignedPrize === prizeFilter;
       const isDummy = Boolean(entry?.dummy);
       const matchesDummy = dummyFilter === "ALL"
         || (dummyFilter === "YES" && isDummy)
         || (dummyFilter === "NO" && !isDummy);
-      return matchesQuery && matchesStatus && matchesProof && matchesWinner && matchesDummy;
+      return matchesQuery && matchesStatus && matchesProof && matchesWinner && matchesPrize && matchesDummy;
     });
-  }, [dummyFilter, entries, proofFilter, query, statusFilter, winnerFilter]);
+  }, [dummyFilter, entries, prizeFilter, proofFilter, query, statusFilter, winnerFilter]);
 
   const stats = useMemo(() => {
     const activeWheelEntries = entries.filter((entry) => (
@@ -358,6 +364,18 @@ export default function GiveawayWheelEntriesTable({
             <option value="ALL">All entries</option>
             <option value="WINNERS">Winners</option>
             <option value="NON_WINNERS">Non-winners</option>
+          </select>
+        </label>
+
+        <label className="field" style={{ minWidth: 200 }}>
+          <span className="field-hint" style={{ display: "block", marginBottom: 6 }}>Filter prize</span>
+          <select value={prizeFilter} onChange={(event) => setPrizeFilter(event.target.value)}>
+            <option value="ALL">All prize assignments</option>
+            <option value="ASSIGNED">With assigned prize</option>
+            <option value="UNASSIGNED">Unassigned</option>
+            {GIVEAWAY_WHEEL_PRIZE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
           </select>
         </label>
 
